@@ -909,7 +909,7 @@ body.retro ::-webkit-scrollbar-track{background:var(--paper)}
 <dialog id="dlg">
   <form method="dialog" id="dlgForm">
     <h3 id="dlgTitle">Bloc</h3>
-    <label for="fTitle">Titre</label>
+    <label for="fTitle" id="fTitleL">Titre</label>
     <input type="text" id="fTitle" autocomplete="off">
     <label for="fSub">Détail (facultatif)</label>
     <input type="text" id="fSub" autocomplete="off">
@@ -1278,10 +1278,10 @@ const AIDE = [
   <li>Ta semaine est enregistrée dans un fichier du coffre (par défaut <code>Cadence.json</code>), donc synchronisée comme le reste de tes notes.</li></ol>
   <p class="aide-tip">Toute modification faite dans Obsidian apparaît en direct dans Cadence, et inversement.</p>`},
  {t: '2. La semaine type : les blocs', h: `<p>Un <b>bloc</b> est un créneau de ta semaine : « Bilan de compétences 9h–11h », « Courses », « Cardio boxe »…</p>
-  <ol><li><b>Créer</b> : dans un espace vide, <b>clique et glisse</b> vers le haut ou le bas ; la plage suit ta souris avec ses heures, et le bloc est créé sur cette durée quand tu relâches (Google connecté : tu choisis bloc Cadence ou rendez-vous Google).</li>
+  <ol><li><b>Créer</b> : dans un espace vide, <b>clique et glisse</b> vers le haut ou le bas ; la plage suit ta souris avec ses heures, et le bloc est créé sur cette durée quand tu relâches (Google connecté : tu choisis bloc Cadence ou rendez-vous Google). Dans la fenêtre du nouveau bloc, choisis sa <b>liste</b> (catégorie) : le bloc prend son nom et sa couleur ; ce que tu tapes dans « Tâche à faire dans ce bloc » devient une <b>tâche</b> TaskNotes datée au début du bloc.</li>
   <li><b>Modifier</b> : double-clic sur le bloc (titre, horaires, catégorie, tag ou projet, jours).</li>
   <li><b>Déplacer</b> : glisse le bloc. <b>Étirer</b> : tire son bord du bas. Le pas (30, 15 ou 1 min) se règle dans <b>⚙️ Réglages → Pas de la grille</b>.</li>
-  <li><b>Tâches datées à l'heure</b> (date prévue ou échéance avec une heure, posée dans Cadence ou TaskForge) : elles apparaissent comme un <b>mini-bloc de 30 min</b> dans la colonne du jour (📌 prévue, ⏳ échéance, sur le côté droit si un bloc ou un rendez-vous occupe déjà l'heure). Clic : la retrouver dans la liste ; double-clic : la modifier. Sans heure, elles restent comptées par la pastille 📅 en tête du jour.</li>
+  <li><b>Tâches datées à l'heure</b> (date prévue ou échéance avec une heure, posée dans Cadence ou TaskForge) : elles apparaissent comme un <b>mini-bloc de 30 min</b> dans la colonne du jour (📌 prévue, ⏳ échéance, sur le côté droit si un rendez-vous ou la fin d'un bloc chevauche). Une tâche dont l'heure tombe dans un bloc Cadence n'a pas de mini-bloc : elle compte dans ce bloc. Clic : la retrouver dans la liste ; double-clic : la modifier. Sans heure, elles restent comptées par la pastille 📅 en tête du jour.</li>
   <li><b>Supprimer</b> : survole-le puis 🗑 ; une notification permet d'<b>annuler</b>.</li></ol>
   <p>Les blocs identiques sur des jours qui se suivent sont fusionnés visuellement. Un bloc trop petit pour son contenu s'écrit sur une ligne ; un <b>▾</b> l'indique : <b>clique dessus</b> pour voir toutes ses tâches dans la colonne de droite.</p>
   <p><b>Clique sur le nom d'un jour</b> pour voir à droite toutes les tâches de la journée (par bloc) ; la journée en cours est légèrement teintée.</p>
@@ -1772,7 +1772,7 @@ const clearGhost = (evs) => evs.querySelectorAll('.ghost').forEach(g => g.remove
 // Plage tracée au cliquer-glisser : bloc de cette durée, puis sa fenêtre de réglage
 function creerPlage(d, a, b){
   const e = {id: rid(), d, start: a, end: b, title: 'Nouveau créneau', cat: 'routine', sub: '', tag: '', project: ''};
-  state.events.push(e); dernierNeuf = e.id; save(); renderCal(); openDlg([e]);
+  state.events.push(e); dernierNeuf = e.id; save(); renderCal(); openDlg([e], true);
 }
 // Créer un créneau à (jour, minute). Si on est pile entre deux blocs collés, on « ouvre » 30 min en décalant la suite.
 function ouvrirCreneau(d, m, titre, ouvrirDialogue){
@@ -2327,7 +2327,8 @@ function dessinerTachesDatees(evs){
   const isos = weekDays.map(isoOf), masques = state.rdvMasques || {};
   const l = tasks.items.filter(t => t.status !== 'done').map(t => {
     const d = isos.indexOf((t.scheduled || t.due || '').slice(0, 10)), m0 = heureTache(t);
-    return d < 0 || d >= NC() || m0 == null ? null : {t, d, m0, m1: Math.min(24 * 60, m0 + DUREE_TACHE)};
+    if (d < 0 || d >= NC() || m0 == null || dayEvents(d).some(e => e.start <= m0 && m0 < e.end)) return null;   // dans un bloc : le bloc la représente
+    return {t, d, m0, m1: Math.min(24 * 60, m0 + DUREE_TACHE)};
   }).filter(Boolean);
   for (let d = 0; d < NC(); d++){
     const jour = l.filter(r => r.d === d).sort((p, q) => p.m0 - q.m0);
@@ -2843,9 +2844,12 @@ let dlgCtx = null;
 const fCat = $('#fCat'), fTag = $('#fTag');
 Object.entries(CATS).forEach(([k,v]) => fCat.add(new Option(v,k)));
 const hhmm = (m) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
-function openDlg(grp){
+// nouveau : plage tracée au cliquer-glisser → le bloc prend le nom de sa catégorie ; ce qu'on tape devient une tâche dedans
+function openDlg(grp, nouveau){
   const e = grp[0];
-  dlgCtx = {grp};
+  dlgCtx = {grp, nouveau: !!nouveau};
+  $('#fTitleL').textContent = nouveau ? 'Tâche à faire dans ce bloc (facultatif)' : 'Titre';
+  $('#fTitle').placeholder = nouveau ? 'ex. Faire le rougail' : '';
   $('#dlgTitle').textContent = `${e.title || 'Créneau'} · ${fmtMin(e.start)} – ${fmtMin(e.end)}`;
   $('#fTitle').value = e.title; $('#fSub').value = e.sub || '';
   fTag.innerHTML = ''; Object.entries(tagsObj()).forEach(([k,v]) => fTag.add(new Option(v,k)));
@@ -2862,9 +2866,12 @@ function openDlg(grp){
   const days = grp.map(g => g.d);
   DAYS.forEach((d,i) => { const l = document.createElement('label'); l.innerHTML = `<input type="checkbox" value="${i}" ${days.includes(i)?'checked':''}>${d.slice(0,3)}`; fd.appendChild(l); });
   $('#dDelete').classList.remove('hidden');
-  $('#dlg').showModal(); $('#fTitle').focus(); $('#fTitle').select();
+  if (nouveau){ $('#fTitle').value = ''; $('#dlgTitle').textContent = `Nouveau bloc · ${fmtMin(e.start)} – ${fmtMin(e.end)}`; }
+  $('#dlg').showModal(); if (nouveau) fTag.focus(); else { $('#fTitle').focus(); $('#fTitle').select(); }
 }
-$('#dlgForm').onsubmit = (ev) => {
+// Nouveau bloc : choisir la liste règle aussi la couleur
+fTag.addEventListener('change', () => { if (dlgCtx && dlgCtx.nouveau && fTag.value){ const c = catOf(fTag.value); if (c) fCat.value = c; } });
+$('#dlgForm').onsubmit = async (ev) => {
   ev.preventDefault();
   const grp = dlgCtx.grp, ids = grp.map(g => g.id);
   const start = tmin($('#fStart').value), end = tmin($('#fEnd').value);
@@ -2873,10 +2880,18 @@ $('#dlgForm').onsubmit = (ev) => {
   if (!chosen.length){ alert('Choisis au moins un jour.'); return; }
   const gene = chosen.find(d => chevauche(d, start, end, ids));
   if (gene != null){ alert(`Chevauchement le ${DAYS[gene]} : modifie l'heure ou le jour.`); return; }
-  const val = {title: $('#fTitle').value.trim(), sub: $('#fSub').value.trim(), cat: fCat.value, tag: fTag.value, project: $('#fProj').value, start, end};
+  const nouveau = dlgCtx.nouveau, texte = $('#fTitle').value.trim(), tg = fTag.value, pj = $('#fProj').value;
+  const titre = nouveau ? (tg ? sansEmoji(tagsObj()[tg] || tg) : pj || 'Créneau') : texte;
+  const val = {title: titre, sub: $('#fSub').value.trim(), cat: fCat.value, tag: tg, project: pj, start, end};
   state.events = state.events.filter(x => !(ids.includes(x.id) && !chosen.includes(x.d)));
   chosen.forEach(d => { const ex = grp.find(g => g.d === d); if (ex) Object.assign(ex, val); else state.events.push({id: rid(), d, ...val}); });
   save(); $('#dlg').close(); renderCal();
+  if (nouveau && texte && BUREAU){   // la tâche tapée, datée au début du bloc (premier jour choisi)
+    const d = Math.min(...chosen);
+    try { const nom = await cadence.creerTache({titre: texte, tags: tg ? [tg] : [A_TRIER], projets: pj ? [pj] : [], planifie: `${isoOf(weekDays[d])}T${hhmm(start)}`, note: '', contextes: []});
+      await chargerTaches(); toast(`＋ « ${nom} » ajoutée dans le bloc « ${titre} ».`); }
+    catch(err){ alert(messageErreur(err)); }
+  }
 };
 $('#dDelete').onclick = () => { const ids = dlgCtx.grp.map(g => g.id); state.events = state.events.filter(x => !ids.includes(x.id)); save(); $('#dlg').close(); renderCal(); };
 $('#dCancel').onclick = () => $('#dlg').close();
