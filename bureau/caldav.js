@@ -32,6 +32,7 @@ async function requete(cfg, methode, url, { corps, entetes = {}, ok = [] } = {})
   try {
     r = await faireFetch(url, { method: methode, body: corps, headers: {
       Authorization: 'Basic ' + Buffer.from(`${cfg.user}:${cfg.pass}`).toString('base64'),
+      'X-NC-CalDAV-Webcal-Caching': 'On',   // Nextcloud montre alors aussi les abonnements (ex. agenda Google abonné), en lecture seule
       ...(corps ? { 'Content-Type': /^BEGIN:VCALENDAR/.test(corps) ? 'text/calendar; charset=utf-8' : 'application/xml; charset=utf-8' } : {}),
       ...entetes,
     } });
@@ -134,14 +135,15 @@ async function listerAgendas(cfg) {
   const out = [];
   for (const rep of reponses(await r.text())) {
     const rt = balise(rep, 'resourcetype') || '';
-    if (!/<(?:[\w-]+:)?calendar\b/.test(rt)) continue;
+    const abonnement = /<(?:[\w-]+:)?subscribed\b/.test(rt);
+    if (!abonnement && !/<(?:[\w-]+:)?calendar\b/.test(rt)) continue;
     const comps = balise(rep, 'supported-calendar-component-set');
     if (comps && !/VEVENT/.test(comps)) continue;   // listes de tâches seules
     const href = decoder(balise(rep, 'href')).trim();
     const priv = balise(rep, 'current-user-privilege-set');
     const coul = (decoder(balise(rep, 'calendar-color') || '').trim().match(/^#[0-9a-f]{6}/i) || [''])[0];
     const nom = decoder(balise(rep, 'displayname') || '').trim() || decodeURIComponent(href.split('/').filter(Boolean).pop());
-    out.push({ id: href, nom, couleur: coul, principal: /\/personal\/$/.test(href), ecriture: priv == null ? true : /<(?:[\w-]+:)?(write|write-content|all)\b/.test(priv) });
+    out.push({ id: href, nom, couleur: coul, principal: /\/personal\/$/.test(href), ecriture: !abonnement && (priv == null ? true : /<(?:[\w-]+:)?(write|write-content|all)\b/.test(priv)) });
   }
   if (!out.length) throw new Error('Nextcloud : aucun agenda trouvé pour cet identifiant.');
   return out.sort((a, b) => (b.principal - a.principal) || a.nom.localeCompare(b.nom, 'fr'));
