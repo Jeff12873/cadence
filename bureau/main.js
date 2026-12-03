@@ -6,12 +6,13 @@
 // Rien de personnel n'est stocké dans l'application : le chemin du coffre vit dans le dossier
 // de configuration de l'utilisateur, la semaine type dans un fichier du coffre.
 
-const { app, BrowserWindow, protocol, net, ipcMain, dialog, shell, clipboard } = require('electron');
+const { app, BrowserWindow, protocol, net, ipcMain, dialog, shell, clipboard, safeStorage } = require('electron');
 const path = require('node:path');
 const fs = require('node:fs');
 const fsp = require('node:fs/promises');
 const { pathToFileURL } = require('node:url');
-const agendas = require('./agendas');
+const caldav = require('./caldav');
+caldav.setFetch((...a) => net.fetch(...a));
 
 const RACINE = path.join(__dirname, '..');
 const FICHIER_CONFIG = () => path.join(app.getPath('userData'), 'config.json');
@@ -721,121 +722,104 @@ ipcMain.handle('meteo-lieu', async (evenement, nom) => {
   return (d.results || []).map(x => ({ nom: x.name, region: [x.admin2, x.admin1, x.country].filter(Boolean).join(', '), lat: x.latitude, lon: x.longitude }));
 });
 
-// --- Google Agenda ---------------------------------------------------------------------------
-// Identifiants OAuth intégrés à la construction (bureau/google-client.json, créé par le build à partir
-// des secrets GitHub, jamais dans le dépôt). Une configuration locale (anciens réglages) reste prioritaire.
-const CLIENT_GOOGLE = (() => { try { const c = JSON.parse(fs.readFileSync(path.join(__dirname, 'google-client.json'), 'utf8')); return c.id && c.secret ? c : null; } catch { return null; } })();
-const googleCfg = () => { const g = config.google || {}; return { ...g, clientId: g.clientId || (CLIENT_GOOGLE && CLIENT_GOOGLE.id) || '', clientSecret: g.clientSecret || (CLIENT_GOOGLE && CLIENT_GOOGLE.secret) || '' }; };
-const etatGoogle = () => { const g = googleCfg(); const sim = process.env.CADENCE_FAUX_GOOGLE === '1'; return { configure: !!(g.clientId && g.clientSecret) || sim, connecte: !!g.refreshToken || sim, simule: sim, clientId: g.clientId || '', calendarId: g.calendarId || 'primary', cible: g.cible || g.calendarId || 'primary', info: g.info || [], lus: g.lus || [g.calendarId || 'primary'] }; };
-ipcMain.handle('agendas-get', () => ({ agendas: [], google: etatGoogle() }));   // les agendas iCal ne sont plus utilisés : tout passe par Google
-// Afficher / masquer à la volée un agenda iCal (par son nom) ou un agenda Google (par son identifiant)
+// --- Agendas Nextcloud (CalDAV) ---------------------------------------------------------------
+// Les noms internes « google-* » des messages sont gardés pour l'interface ; tout passe par Nextcloud.
+// config.nc = {url, user, mdp (chiffré par le système), lus: [href], info: [href], cible: href, infos: {href: {nom, couleur, ecriture}}}
+const chiffrer = (t) => safeStorage.isEncryptionAvailable() ? { c: safeStorage.encryptString(t).toString('base64') } : { b: Buffer.from(t).toString('base64') };
+const dechiffrer = (m) => { try { return m && m.c ? safeStorage.decryptString(Buffer.from(m.c, 'base64')) : m && m.b ? Buffer.from(m.b, 'base64').toString() : ''; } catch { return ''; } };
+const ncCfg = () => { const n = config.nc || {}; return { url: n.url || '', user: n.user || '', pass: dechiffrer(n.mdp) }; };
+const simule = () => process.env.CADENCE_FAUX_AGENDA === '1';
+const etatGoogle = () => { const n = config.nc || {}, sim = simule(), ok = sim || !!(n.url && n.user && n.mdp);
+  const cible = n.cible || (FAUX_AGENDAS[0] && sim ? FAUX_AGENDAS[0].id : '');
+  return { configure: true, connecte: ok, simule: sim, url: n.url || '', user: n.user || '', cible, info: n.info || [], lus: n.lus || (cible ? [cible] : []) }; };
+ipcMain.handle('agendas-get', () => ({ agendas: [], google: etatGoogle() }));
 ipcMain.handle('agenda-afficher', async (evenement, type, cle, afficher) => {
-  if (type === 'ical') { const a = (config.agendas || []).find(x => x.nom === cle); if (a) { if (afficher) delete a.masque; else a.masque = true; } }
-  else if (type === 'google') {
-    config.google = config.google || {};
-    const lus = new Set(config.google.lus || [config.google.calendarId || 'primary']);
-    if (afficher) lus.add(String(cle)); else lus.delete(String(cle));
-    config.google.lus = [...lus];
-  }
-  await enregistrerConfig(); return true;
+  config.nc = config.nc || {};
+  const lus = new Set(etatGoogle().lus); if (afficher) lus.add(String(cle)); else lus.delete(String(cle));
+  config.nc.lus = [...lus]; await enregistrerConfig(); return true;
 });
-// Agenda « pour info » (ses rendez-vous s'affichent sans bloquer) ou bloquant
+// Agenda « pour info » : ses rendez-vous s'affichent sans bloquer le temps
 ipcMain.handle('agenda-info', async (evenement, id, info) => {
-  config.google = config.google || {};
-  const l = new Set(config.google.info || []); if (info) l.add(String(id)); else l.delete(String(id));
-  config.google.info = [...l]; await enregistrerConfig(); return etatGoogle();
+  config.nc = config.nc || {};
+  const l = new Set(config.nc.info || []); if (info) l.add(String(id)); else l.delete(String(id));
+  config.nc.info = [...l]; await enregistrerConfig(); return etatGoogle();
 });
-// Agenda où Cadence crée ses blocs et les nouveaux rendez-vous
-ipcMain.handle('google-cible', async (evenement, id) => { config.google = config.google || {}; config.google.cible = String(id || 'primary'); await enregistrerConfig(); return etatGoogle(); });
-const FAUX_AGENDAS = [{ id: 'primary', nom: 'Perso', couleur: '#4285F4', principal: true, ecriture: true }, { id: 'famille', nom: 'Famille', couleur: '#E67C73', principal: false, ecriture: true }, { id: 'feries', nom: 'Jours fériés', couleur: '#33B679', principal: false, ecriture: false }];
+ipcMain.handle('google-cible', async (evenement, id) => { config.nc = config.nc || {}; config.nc.cible = String(id || ''); await enregistrerConfig(); return etatGoogle(); });
+const FAUX_AGENDAS = [{ id: '/faux/perso/', nom: 'Perso', couleur: '#0082C9', principal: true, ecriture: true }, { id: '/faux/famille/', nom: 'Famille', couleur: '#E67C73', principal: false, ecriture: true }, { id: '/faux/feries/', nom: 'Jours fériés', couleur: '#33B679', principal: false, ecriture: false }];
 ipcMain.handle('google-agendas', async () => {
   if (simule()) return FAUX_AGENDAS;
-  if (!config.google || !config.google.refreshToken) return [];
-  const l = await agendas.listerAgendasGoogle(googleCfg());
-  config.google.infos = Object.fromEntries(l.map(x => [x.id, { nom: x.nom, couleur: x.couleur, ecriture: x.ecriture }])); await enregistrerConfig();
+  if (!etatGoogle().connecte) return [];
+  const l = await caldav.listerAgendas(ncCfg());
+  config.nc.infos = Object.fromEntries(l.map(x => [x.id, { nom: x.nom, couleur: x.couleur, ecriture: x.ecriture }]));
+  if (!config.nc.cible || !config.nc.infos[config.nc.cible]) config.nc.cible = (l.find(x => x.principal && x.ecriture) || l.find(x => x.ecriture) || l[0]).id;
+  await enregistrerConfig();
   return l;
 });
-ipcMain.handle('agendas-set', async (evenement, liste) => {
-  config.agendas = (Array.isArray(liste) ? liste : []).filter(a => a && /^https:\/\//.test(String(a.url || '').trim()))
-    .map(a => ({ nom: String(a.nom || 'Agenda').slice(0, 60), url: String(a.url).trim(), couleur: String(a.couleur || '').slice(0, 20) }));
-  await enregistrerConfig(); return true;
-});
-ipcMain.handle('agendas-lire', (evenement, de, a) => agendas.lireAgendas(config.agendas, de, a));
-ipcMain.handle('google-reglages', async (evenement, clientId, clientSecret, calendarId) => {
-  const g = config.google || {};
-  const nouveauClient = clientId && clientId !== g.clientId;
-  config.google = { ...g, clientId: String(clientId || '').trim(), clientSecret: clientSecret ? String(clientSecret).trim() : g.clientSecret, calendarId: String(calendarId || 'primary').trim() || 'primary' };
-  if (nouveauClient) delete config.google.refreshToken;
+// Connexion : vérifie l'accès puis retient l'adresse, l'identifiant et le mot de passe d'application (chiffré)
+ipcMain.handle('nc-connecter', async (evenement, url, user, pass) => {
+  const cfg = { url: caldav.racine(url), user: String(user || '').trim(), pass: String(pass || '') };
+  if (!cfg.user || !cfg.pass) throw new Error('Indique ton identifiant et ton mot de passe d\'application.');
+  await caldav.tester(cfg);
+  const ancien = config.nc || {}, memeCompte = ancien.url === cfg.url && ancien.user === cfg.user;
+  config.nc = { ...(memeCompte ? ancien : {}), url: cfg.url, user: cfg.user, mdp: chiffrer(cfg.pass) };
+  delete config.google; delete config.googleSync; delete config.agendas;   // l'ancien accès Google n'est plus utilisé
   await enregistrerConfig(); return etatGoogle();
 });
-ipcMain.handle('google-connecter', async () => {
-  const rt = await agendas.connecterGoogle(googleCfg());
-  config.google = { ...config.google, refreshToken: rt }; await enregistrerConfig(); return etatGoogle();
-});
-ipcMain.handle('google-deconnecter', async () => { if (config.google) delete config.google.refreshToken; await enregistrerConfig(); return etatGoogle(); });
-// Envoie (crée ou met à jour) l'évènement d'une tâche et retient son identifiant dans la tâche (clé cadenceGoogle)
-ipcMain.handle('google-envoyer', async (evenement, nom, ev, mtime) => {
-  const id = await agendas.envoyerEvenement(googleCfg(), { ...ev, fuseau: Intl.DateTimeFormat().resolvedOptions().timeZone });
-  if (id !== ev.id) {
-    const { chemin, texte } = await lireVerifie(nom, null);
-    await ecrireAtomique(chemin, changerCle(texte, 'cadenceGoogle', id));
-  }
-  config.googleSync = { ...(config.googleSync || {}), [id]: ev.empreinte || '' }; await enregistrerConfig();
-  return id;
-});
-ipcMain.handle('google-retirer', async (evenement, nom, id) => {
-  if (id && id !== 'oui') { await agendas.supprimerEvenement(googleCfg(), id); if (config.googleSync) delete config.googleSync[id]; await enregistrerConfig(); }
+ipcMain.handle('google-deconnecter', async () => { if (config.nc) delete config.nc.mdp; await enregistrerConfig(); return etatGoogle(); });
+// Ancien envoi tâche par tâche vers Google : on retire seulement la clé de la tâche
+ipcMain.handle('google-retirer', async (evenement, nom) => {
   if (nom) { try { const { chemin, texte } = await lireVerifie(nom, null); await ecrireAtomique(chemin, changerCle(texte, 'cadenceGoogle', null)); } catch { /* tâche supprimée */ } }
   return true;
 });
-ipcMain.handle('google-empreintes', () => config.googleSync || {});
-// Rendez-vous de l'agenda Google connecté (modifiables). CADENCE_FAUX_GOOGLE=1 : agenda simulé pour les tests.
-const fuseau = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
+// Rendez-vous simulés pour les tests (CADENCE_FAUX_AGENDA=1)
 let faux = null;
-function fauxGoogle() {
+function fauxAgenda() {
   if (faux) return faux;
-  const j = new Date(); j.setHours(0, 0, 0, 0); const lundi = new Date(j); lundi.setDate(j.getDate() - ((j.getDay() + 6) % 7) + (((j.getDay() + 6) % 7) >= 5 ? 7 : 0));
+  const j = new Date(); j.setHours(0, 0, 0, 0); const lundi = new Date(j); lundi.setDate(j.getDate() - ((j.getDay() + 6) % 7));
   const at = (d, h, m = 0) => { const x = new Date(lundi); x.setDate(x.getDate() + d); x.setHours(h, m, 0, 0); return x.toISOString(); };
+  const p = FAUX_AGENDAS[0].id, f = FAUX_AGENDAS[1].id;
   faux = [
-    { id: 'f1', cal: 'primary', uid: 'f1', titre: 'RDV conseillère bilan', lieu: 'Troyes', description: '', debut: at(2, 10), fin: at(2, 11, 30), allDay: false, recurrent: false, modifiable: true },
-    { id: 'f2', cal: 'famille', uid: 'f2', titre: 'Dentiste', lieu: '', description: '', debut: at(3, 16), fin: at(3, 17), allDay: false, recurrent: false, modifiable: true },
-    { id: 'f3', cal: 'famille', uid: 'f3', titre: 'Repas de famille', lieu: '', description: '', debut: at(3, 12), fin: at(3, 14), allDay: false, recurrent: false, modifiable: true, invite: true },
-    { id: 'f4', cal: 'primary', uid: 'f4', titre: 'Kiné', lieu: '', description: '', debut: at(2, 10, 30), fin: at(2, 11, 15), allDay: false, recurrent: false, modifiable: true },
+    { id: p + 'f1.ics', cal: p, uid: 'f1', titre: 'RDV conseillère bilan', lieu: 'Troyes', description: '', debut: at(2, 10), fin: at(2, 11, 30), allDay: false, recurrent: false, modifiable: true },
+    { id: f + 'f2.ics', cal: f, uid: 'f2', titre: 'Dentiste', lieu: '', description: '', debut: at(3, 16), fin: at(3, 17), allDay: false, recurrent: false, modifiable: true },
+    { id: f + 'f3.ics', cal: f, uid: 'f3', titre: 'Repas de famille', lieu: '', description: '', debut: at(3, 12), fin: at(3, 14), allDay: false, recurrent: false, modifiable: true, invite: true },
+    { id: p + 'f4.ics', cal: p, uid: 'f4', titre: 'Kiné', lieu: '', description: '', debut: at(2, 10, 30), fin: at(2, 11, 15), allDay: false, recurrent: false, modifiable: true },
   ];
   return faux;
 }
-const simule = () => process.env.CADENCE_FAUX_GOOGLE === '1';
+const calsLus = () => { const g = etatGoogle(), infos = (config.nc || {}).infos || {};
+  return g.lus.map(id => ({ id, nom: (infos[id] && infos[id].nom) || decodeURIComponent(id.split('/').filter(Boolean).pop() || 'Agenda'), couleur: (infos[id] && infos[id].couleur) || '', ecriture: !infos[id] || infos[id].ecriture !== false })); };
 ipcMain.handle('google-lire', async (evenement, de, a) => {
-  const g = googleCfg(), lus = g.lus || [g.calendarId || 'primary'];
-  if (simule()) { const inf = Object.fromEntries(FAUX_AGENDAS.map(x => [x.id, x])); return fauxGoogle().filter(x => lus.includes(x.cal) && x.fin > de && x.debut < a).map(x => ({ ...x, agenda: inf[x.cal].nom, couleur: inf[x.cal].couleur, modifiable: inf[x.cal].ecriture })); }
-  if (!g.refreshToken) return [];
-  const infos = g.infos || {};
-  const cals = lus.map(id => ({ id, nom: (infos[id] && infos[id].nom) || (id === 'primary' ? 'Google' : id), couleur: (infos[id] && infos[id].couleur) || '', ecriture: !infos[id] || infos[id].ecriture !== false }));
-  return agendas.lireGoogle(g, de, a, cals);
+  const lus = etatGoogle().lus;
+  if (simule()) { const inf = Object.fromEntries(FAUX_AGENDAS.map(x => [x.id, x])); return fauxAgenda().filter(x => lus.includes(x.cal) && x.fin > de && x.debut < a).map(x => ({ ...x, agenda: inf[x.cal].nom, couleur: inf[x.cal].couleur, modifiable: inf[x.cal].ecriture })); }
+  if (!etatGoogle().connecte) return [];
+  return caldav.lire(ncCfg(), de, a, calsLus());
 });
 ipcMain.handle('google-modifier', async (evenement, id, c, cal) => {
-  if (simule()) { const x = fauxGoogle().find(y => y.id === id); Object.assign(x, Object.fromEntries(Object.entries(c).filter(([, v]) => v !== undefined))); return x; }
-  return agendas.modifierRdv(googleCfg(), id, { ...c, fuseau: fuseau() }, cal);
+  if (simule()) { const x = fauxAgenda().find(y => y.id === id); Object.assign(x, Object.fromEntries(Object.entries(c).filter(([, v]) => v !== undefined))); return x; }
+  return caldav.modifierRdv(ncCfg(), id, { ...c, cal });
 });
 ipcMain.handle('google-creer', async (evenement, c, cal) => {
-  const g = config.google || {}, dest = cal || g.cible || g.calendarId || 'primary';
-  if (simule()) { const x = { id: 'f' + Date.now(), uid: '', description: '', lieu: '', recurrent: false, modifiable: true, ...c, cal: dest }; fauxGoogle().push(x); return x; }
-  return { ...(await agendas.creerRdv(g, { ...c, fuseau: fuseau() }, dest)), cal: dest };
+  const dest = cal || etatGoogle().cible;
+  if (!dest) throw new Error('Choisis l\'agenda des blocs dans ⚙️ Réglages.');
+  if (simule()) { const x = { id: dest + 'f' + Date.now() + '.ics', uid: '', description: '', lieu: '', recurrent: false, modifiable: true, ...c, cal: dest }; fauxAgenda().push(x); return x; }
+  return caldav.creerRdv(ncCfg(), c, dest);
 });
-// Cases Cadence synchronisées : crée / met à jour (ev.id) l'évènement, renvoie son identifiant
+// Blocs Cadence synchronisés : crée / réécrit (ev.id) l'évènement, renvoie son identifiant
 let fauxBlocs = {};
 ipcMain.handle('google-bloc', async (evenement, ev) => {
-  if (simule()) { const id = ev.id && fauxBlocs[ev.id] ? ev.id : 'b' + Date.now() + Math.random().toString(36).slice(2, 5); fauxBlocs[id] = { ...ev, id }; return id; }
-  return agendas.envoyerEvenement(googleCfg(), { ...ev, fuseau: fuseau() });
+  const cal = ev.cal && ((config.nc || {}).infos || {})[ev.cal] ? ev.cal : etatGoogle().cible;
+  if (simule()) { const id = ev.id && fauxBlocs[ev.id] ? ev.id : (cal || '/faux/perso/') + 'b' + Date.now() + Math.random().toString(36).slice(2, 5) + '.ics'; fauxBlocs[id] = { ...ev, id }; return id; }
+  if (!cal) throw new Error('Choisis l\'agenda des blocs dans ⚙️ Réglages.');
+  return caldav.envoyerBloc(ncCfg(), { ...ev, cal });
 });
-ipcMain.handle('google-bloc-retirer', async (evenement, id, cal) => {
+ipcMain.handle('google-bloc-retirer', async (evenement, id) => {
   if (simule()) { delete fauxBlocs[id]; return true; }
-  await agendas.supprimerEvenement(googleCfg(), id, cal); return true;
+  await caldav.supprimerRdv(ncCfg(), id); return true;
 });
 ipcMain.handle('google-blocs-simules', () => simule() ? fauxBlocs : null);
-ipcMain.handle('google-supprimer', async (evenement, id, cal) => {
-  if (simule()) { faux = fauxGoogle().filter(y => y.id !== id); return true; }
-  await agendas.supprimerRdv(googleCfg(), id, cal); return true;
+ipcMain.handle('google-supprimer', async (evenement, id) => {
+  if (simule()) { faux = fauxAgenda().filter(y => y.id !== id); return true; }
+  await caldav.supprimerRdv(ncCfg(), id); return true;
 });
 
 ipcMain.handle('copier', (evenement, texte) => { if (typeof texte === 'string' && texte.length < 500) clipboard.writeText(texte); return true; });

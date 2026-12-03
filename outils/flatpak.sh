@@ -68,6 +68,7 @@ flatpak build-finish "$CONSTRUCTION" \
   --socket=wayland --socket=fallback-x11 --share=ipc --share=network --device=dri \
   --filesystem=home \
   --talk-name=org.freedesktop.Notifications \
+  --talk-name=org.freedesktop.secrets --talk-name=org.kde.kwalletd5 --talk-name=org.kde.kwalletd6 \
   --env=ELECTRON_OZONE_PLATFORM_HINT=auto > /dev/null
 
 

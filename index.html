@@ -838,7 +838,7 @@ body.retro ::-webkit-scrollbar-track{background:var(--paper)}
     <div id="rvLiens"></div>
     <div class="actions">
       <button type="button" class="btn danger" id="rvDel">Supprimer</button>
-      <a class="btn" id="rvLink" target="_blank" href="#" title="Ouvrir dans Google Agenda">Google ↗</a>
+      <a class="btn" id="rvLink" target="_blank" href="#" title="Ouvrir dans l'agenda">Ouvrir ↗</a>
       <button type="button" class="btn" id="rvCancel">Fermer</button>
       <button type="submit" class="btn on" id="rvOk">Enregistrer</button>
     </div>
@@ -891,9 +891,15 @@ body.retro ::-webkit-scrollbar-track{background:var(--paper)}
     </div>
     <label for="sWxTags">Tags des travaux dehors (séparés par des virgules)</label>
     <input type="text" id="sWxTags" autocomplete="off" placeholder="Travaux/Extérieur">
-    <label>Google Agenda</label>
+    <label>Agendas Nextcloud</label>
     <div class="set-hint" id="sGState"></div>
-    <div class="set-row" style="margin-top:6px"><button type="button" class="btn gbtn" id="sGConnect"><svg viewBox="0 0 48 48" width="18" height="18" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.6 5.4 2.7 13.3l7.9 6.1C12.5 13.6 17.8 9.5 24 9.5z"/><path fill="#4285F4" d="M46.1 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.4c-.5 2.9-2.2 5.3-4.6 6.9l7.4 5.7c4.3-4 6.9-9.9 6.9-17.1z"/><path fill="#FBBC05" d="M10.6 28.6c-.5-1.4-.8-2.9-.8-4.6s.3-3.2.8-4.6l-7.9-6.1C1 16.6 0 20.2 0 24s1 7.4 2.7 10.7l7.9-6.1z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.8-5.8l-7.4-5.7c-2.1 1.4-4.8 2.3-8.4 2.3-6.2 0-11.5-4.1-13.4-9.9l-7.9 6.1C6.6 42.6 14.6 48 24 48z"/></svg><span>Se connecter avec Google</span></button><button type="button" class="btn" id="sGOff">Se déconnecter</button></div>
+    <div id="sNcForm">
+      <input type="text" id="sNcUrl" autocomplete="off" placeholder="Adresse du Nextcloud (https://…)" style="margin-top:6px">
+      <input type="text" id="sNcUser" autocomplete="off" placeholder="Identifiant Nextcloud" style="margin-top:6px">
+      <input type="password" id="sNcPass" autocomplete="new-password" placeholder="Mot de passe d'application" style="margin-top:6px">
+      <div class="set-hint">Crée un mot de passe d'application dans Nextcloud → Paramètres → Sécurité → « Créer un mot de passe d'application ». Il est gardé chiffré sur cet ordinateur, révocable à tout moment.</div>
+    </div>
+    <div class="set-row" style="margin-top:6px"><button type="button" class="btn on" id="sGConnect">Se connecter</button><button type="button" class="btn" id="sGOff">Se déconnecter</button></div>
     <div id="sGCibleZ" class="hidden"><label for="sGCible">Agenda des blocs (où Cadence crée les cases synchronisées et les nouveaux rendez-vous)</label><select id="sGCible"></select>
     <label>Agendas affichés</label><div id="sGLus" class="glus"></div>
     <div class="set-hint">Tu peux aussi les cocher ou décocher à tout moment avec la pastille 📆 à côté de la semaine.</div></div>
@@ -1159,7 +1165,7 @@ function appliquerModele(id){
 function viderSemaine(){
   const n = state.events.length; if (!n){ toast('Cette semaine est déjà vide.'); return; }
   const m = gBlocs(), ids = new Set(state.events.map(e => e.id)), nG = Object.keys(m).filter(k => ids.has(k.split('@')[0]) && k.endsWith('@' + isoOf(weekDays[0]))).length;
-  if (!confirm(`Vider la semaine du ${weekDays[0].toLocaleDateString('fr-FR', {day: 'numeric', month: 'long'})} ?\n\n${n} bloc${n > 1 ? 's' : ''} ser${n > 1 ? 'ont' : 'a'} retiré${n > 1 ? 's' : ''}${nG ? `, et ${nG} copie${nG > 1 ? 's' : ''} dans Google Agenda effacée${nG > 1 ? 's' : ''}` : ''}. Les autres semaines, les semaines types, les tâches et les rendez-vous d'agenda ne bougent pas.`)) return;
+  if (!confirm(`Vider la semaine du ${weekDays[0].toLocaleDateString('fr-FR', {day: 'numeric', month: 'long'})} ?\n\n${n} bloc${n > 1 ? 's' : ''} ser${n > 1 ? 'ont' : 'a'} retiré${n > 1 ? 's' : ''}${nG ? `, et ${nG} copie${nG > 1 ? 's' : ''} dans Nextcloud effacée${nG > 1 ? 's' : ''}` : ''}. Les autres semaines, les semaines types, les tâches et les rendez-vous d'agenda ne bougent pas.`)) return;
   const copie = clone(state.events), plans = {}, gb = {};
   Object.keys(plan).forEach(k => { if (ids.has(k)) plans[k] = plan[k]; });
   Object.keys(m).forEach(k => { if (ids.has(k.split('@')[0])) gb[k] = {cal: m[k].cal}; });   // à l'annulation, les copies Google sont recréées
@@ -1278,7 +1284,7 @@ const AIDE = [
   <li>Ta semaine est enregistrée dans un fichier du coffre (par défaut <code>Cadence.json</code>), donc synchronisée comme le reste de tes notes.</li></ol>
   <p class="aide-tip">Toute modification faite dans Obsidian apparaît en direct dans Cadence, et inversement.</p>`},
  {t: '2. La semaine type : les blocs', h: `<p>Un <b>bloc</b> est un créneau de ta semaine : « Bilan de compétences 9h–11h », « Courses », « Cardio boxe »…</p>
-  <ol><li><b>Créer</b> : dans un espace vide, <b>clique et glisse</b> vers le haut ou le bas ; la plage suit ta souris avec ses heures, et le bloc est créé sur cette durée quand tu relâches (Google connecté : tu choisis bloc Cadence ou rendez-vous Google). Dans la fenêtre du nouveau bloc, choisis sa <b>liste</b> (catégorie) : le bloc prend son nom et sa couleur ; ce que tu tapes dans « Tâche à faire dans ce bloc » devient une <b>tâche</b> TaskNotes datée au début du bloc.</li>
+  <ol><li><b>Créer</b> : dans un espace vide, <b>clique et glisse</b> vers le haut ou le bas ; la plage suit ta souris avec ses heures, et le bloc est créé sur cette durée quand tu relâches (Nextcloud connecté : tu choisis bloc Cadence ou rendez-vous Nextcloud). Dans la fenêtre du nouveau bloc, choisis sa <b>liste</b> (catégorie) : le bloc prend son nom et sa couleur ; ce que tu tapes dans « Tâche à faire dans ce bloc » devient une <b>tâche</b> TaskNotes datée au début du bloc.</li>
   <li><b>Modifier</b> : double-clic sur le bloc (titre, horaires, catégorie, tag ou projet, jours).</li>
   <li><b>Déplacer</b> : glisse le bloc. <b>Étirer</b> : tire son bord du bas. Le pas (30, 15 ou 1 min) se règle dans <b>⚙️ Réglages → Pas de la grille</b>.</li>
   <li><b>Tâches datées à l'heure</b> (date prévue ou échéance avec une heure, posée dans Cadence ou TaskForge) : elles apparaissent comme un <b>mini-bloc de 30 min</b> dans la colonne du jour (📌 prévue, ⏳ échéance, sur le côté droit si un rendez-vous ou la fin d'un bloc chevauche). Une tâche dont l'heure tombe dans un bloc Cadence n'a pas de mini-bloc : elle compte dans ce bloc. Clic : la retrouver dans la liste ; double-clic : la modifier. Sans heure, elles restent comptées par la pastille 📅 en tête du jour.</li>
@@ -1316,18 +1322,18 @@ const AIDE = [
   <li><b>Tâches récurrentes</b> : repérées par l'icône <b>↻ en boucle</b>, avec leur rythme (« chaque vendredi à 13h30 »). Le rond ✓ coche <b>l'occurrence du jour</b> (comme TaskNotes) : la tâche passe à sa prochaine échéance et tu gagnes tes XP ; « Annuler » revient en arrière. <b>Occurrences oubliées</b> : s'il reste plusieurs occurrences passées sans ✓, le rond demande une fois « seulement la dernière » (les autres sont marquées sautées, comme dans TaskNotes) ou « toutes faites », puis la tâche repart à sa prochaine échéance. Au démarrage, la fenêtre des tâches en retard liste aussi les récurrentes oubliées (⤼ Sauter ou ✓ Fait). Tu peux aussi les glisser sur un autre jour ou changer leur date dans « Modifier » : Cadence demande confirmation, puis toutes les prochaines échéances suivent.</li>
   <li><b>Répéter</b> : dans la fenêtre d'une tâche, choisis un rythme (chaque jour, jours de semaine, chaque lundi, chaque mois le 24…). Avec un tag « qui doit se répéter » (Routine), il est obligatoire ; une telle tâche sans rythme affiche ⚠ — clique dessus pour le choisir.</li>
   <li>🔗 relie une note à une tâche existante.</li></ol>`},
- {t: '6. Agendas et Google', h: `<p>Dans <b>⚙️ Réglages</b>, clique sur <b>« Se connecter avec Google »</b> : une page Google s'ouvre dans ton navigateur, tu acceptes, c'est tout. Coche ensuite les agendas à afficher et choisis l'<b>agenda des blocs</b>, celui où Cadence écrit.</p>
+ {t: '6. Agendas Nextcloud', h: `<p>Dans <b>⚙️ Réglages → Agendas Nextcloud</b>, indique l'adresse de ton Nextcloud, ton identifiant et un <b>mot de passe d'application</b> (Nextcloud → Paramètres → Sécurité → « Créer un mot de passe d'application »), puis <b>Se connecter</b>. Le mot de passe reste chiffré sur ton ordinateur. Coche ensuite les agendas à afficher et choisis l'<b>agenda des blocs</b>, celui où Cadence écrit. Ce sont les mêmes agendas que DAVx⁵ sur ton téléphone.</p>
   <ol><li>Les <b>rendez-vous passent avant les blocs</b> : ils sont toujours affichés, par-dessus, en carte pleine à la couleur de leur agenda (📆). Les blocs s'organisent autour d'eux, jamais l'inverse.</li>
-  <li>L'<b>icône calendrier</b> en bas à gauche de chaque jour d'un bloc : grisée = bloc non synchronisé ; en couleurs = le bloc est envoyé dans Google pour la semaine affichée, avec ses tâches en liste (groupées par lieu). Elle ne masque jamais un rendez-vous.</li>
+  <li>L'<b>icône calendrier</b> en bas à gauche de chaque jour d'un bloc : grisée = bloc non synchronisé ; en couleurs = le bloc est envoyé dans Nextcloud pour la semaine affichée, avec ses tâches en liste (groupées par lieu). Elle ne masque jamais un rendez-vous.</li>
   <li><b>Chevauchements</b> : des rendez-vous qui se recouvrent se placent <b>côte à côte</b> ; sur un bloc, ils prennent la droite de la colonne pour laisser lire le bloc. Un rendez-vous en conflit est entouré de <b>rouge</b> avec ⚠ (survole-le pour voir avec quoi) ; deux blocs qui se recouvrent sont hachurés en rouge avec un <b>!</b>. Rien n'est interdit : à toi d'ajuster. À chaque ouverture de Cadence, une notification liste les conflits à venir dans la semaine.</li>
   <li><b>Agenda « pour info »</b> : dans le menu 📆 ou les réglages, le bouton <b>bloquant / pour info</b> de chaque agenda. Les rendez-vous d'un agenda « pour info » (par exemple celui d'un proche) s'affichent en pointillés, sans bloquer ton temps ni compter comme conflit. Ils deviennent bloquants si <b>tu es invité</b> à l'événement, ou si tu cliques sur <b>👤</b> (« ça me concerne »), que Cadence retient.</li>
-  <li><b>Désynchroniser</b> un bloc ne retire que le bloc de Google : les rendez-vous qui tombent dedans ne sont jamais supprimés.</li>
+  <li><b>Désynchroniser</b> un bloc ne retire que le bloc de Nextcloud : les rendez-vous qui tombent dedans ne sont jamais supprimés.</li>
   <li>Un bloc sur plusieurs jours est séparé par des pointillés : chaque jour a sa propre icône et se synchronise à part.</li>
   <li>Sur un bloc de rendez-vous seul, l'icône calendrier le masque (annulable).</li>
   <li>Le bloc en cours porte un liseré rouge doux ; au démarrage puis chaque heure (si tu ne touches à rien), l'agenda se cale sur l'heure actuelle.</li>
-  <li>Google connecté : <b>⚙️ Réglages → Agenda des blocs</b> choisit l'agenda où Cadence crée les cases synchronisées et les nouveaux rendez-vous.</li>
-  <li>À côté de la semaine, la pastille <b>📆</b> donne le nombre de rendez-vous chargés (survole-la pour le détail). <b>Clique dessus</b> pour cocher ou décocher tes agendas Google : ils s'affichent ou se masquent tout de suite. Une pastille rouge <b>⚠ pas d'accès</b> signale un agenda injoignable : clic pour réessayer.</li>
-  <li>Rendez-vous Google : glisse pour déplacer, tire le bas pour allonger, double-clic pour le renommer ou le modifier, 🗑 pour le supprimer.</li>
+  <li>Nextcloud connecté : <b>⚙️ Réglages → Agenda des blocs</b> choisit l'agenda où Cadence crée les cases synchronisées et les nouveaux rendez-vous.</li>
+  <li>À côté de la semaine, la pastille <b>📆</b> donne le nombre de rendez-vous chargés (survole-la pour le détail). <b>Clique dessus</b> pour cocher ou décocher tes agendas Nextcloud : ils s'affichent ou se masquent tout de suite. Une pastille rouge <b>⚠ pas d'accès</b> signale un agenda injoignable : clic pour réessayer.</li>
+  <li>Rendez-vous Nextcloud : glisse pour déplacer, tire le bas pour allonger, double-clic pour le renommer ou le modifier, 🗑 pour le supprimer. Un rendez-vous <b>récurrent</b> est en lecture seule dans Cadence : modifie-le dans Nextcloud ou sur ton téléphone.</li>
   <li>Glisse une tâche ou une note <b>sur un rendez-vous</b> pour l'y rattacher (📎).</li></ol>
   <p class="aide-tip">Masquer un rendez-vous ne le supprime jamais de ton agenda.</p>`},
  {t: '7. Météo', h: `<p>Dans <b>⚙️ Réglages → Météo</b>, cherche ta commune. Chaque jour affiche alors <b>M</b> (matin) et <b>A</b> (après-midi) en vert, orange ou rouge selon la pluie et le vent.</p>
@@ -1740,9 +1746,9 @@ function evElement(grp){
     gb.style.left = posJour(k, 5);
     gb.innerHTML = svgIcone(on ? 'calendar-check' : 'calendar', 15) + (caches ? `<span class="gn">${caches}</span>` : '');
     const jour = nd > 1 ? ` (${DAYS[g.d].toLowerCase()})` : '';
-    gb.title = on ? `Synchronisée${jour} : ses rendez-vous d'agenda sont affichés` + (AG.google && AG.google.connecte ? ' et la case est dans Google Agenda' : '') + ' · clic : désynchroniser'
+    gb.title = on ? `Synchronisée${jour} : ses rendez-vous d'agenda sont affichés` + (AG.google && AG.google.connecte ? ' et la case est dans Nextcloud' : '') + ' · clic : désynchroniser'
      
-      : `Pas synchronisée${jour}` + (caches ? ` · ${caches} rendez-vous mis de côté` : '') + ' · clic : synchroniser' + (nbCopies([g]) ? ' (les rendez-vous mis de côté sont recréés dans Google)' : '');
+      : `Pas synchronisée${jour}` + (caches ? ` · ${caches} rendez-vous mis de côté` : '') + ' · clic : synchroniser' + (nbCopies([g]) ? ' (les rendez-vous mis de côté sont recréés dans Nextcloud)' : '');
     gb.addEventListener('pointerdown', (ev) => ev.stopPropagation());
     gb.addEventListener('click', (ev) => { ev.stopPropagation(); basculerSyncBloc([g], !on); });
     el.appendChild(gb);
@@ -2053,7 +2059,7 @@ function installerAgenda(evs){
     if (!(AG.google && AG.google.connecte)){ creerPlage(t.d, t.a, t.b); return; }
     const menu = document.createElement('div'); menu.className = 'plus-menu';
     menu.style.left = `calc(${colX(t.d)} + ${colW(1)} * 0.5)`; menu.style.top = mins2y(t.a);
-    menu.innerHTML = `<button type="button" data-k="c">＋ Bloc Cadence · ${fmtMin(t.a)} – ${fmtMin(t.b)}</button><button type="button" data-k="g">📆 Rendez-vous Google</button>`;
+    menu.innerHTML = `<button type="button" data-k="c">＋ Bloc Cadence · ${fmtMin(t.a)} – ${fmtMin(t.b)}</button><button type="button" data-k="g">📆 Rendez-vous Nextcloud</button>`;
     menu.addEventListener('pointerdown', (e2) => e2.stopPropagation());
     menu.onclick = (e2) => { const k = e2.target.dataset.k; if (!k) return; e2.stopPropagation(); menu.remove(); if (k === 'c') creerPlage(t.d, t.a, t.b); else creerRdvGoogle(t.d, t.a, t.b); };
     evs.appendChild(menu);
@@ -2152,13 +2158,12 @@ async function chargerAgendas(force){
     etats.push({nom, ok: !er, msg: er ? er.erreur.slice(nom.length + 3) : '', n: ics.filter(x => !x.erreur && x.agenda === nom).length}); });
   if (googleOn){ try {
       const brut = await cadence.googleLire(de.toISOString(), a.toISOString());
-      gg = brut.filter(x => !x.erreur).map(x => ({...x, agenda: x.agenda || 'Google', couleur: x.couleur || 'bleu', cle: 'g:' + x.id}));
+      gg = brut.filter(x => !x.erreur).map(x => ({...x, agenda: x.agenda || 'Nextcloud', couleur: x.couleur || 'bleu', cle: 'g:' + x.id}));
       const parCal = {}; gg.forEach(x => { parCal[x.cal] = parCal[x.cal] || {nom: x.agenda, n: 0}; parCal[x.cal].n++; });
-      (AG.google.lus || ['primary']).forEach(id => { const er = brut.find(x => x.erreur && x.cal === id);
-        const nom = (parCal[id] && parCal[id].nom) || ((listeGoogle || []).find(c => c.id === id) || {}).nom || (id === 'primary' ? 'Google' : id);
+      (AG.google.lus || []).forEach(id => { const er = brut.find(x => x.erreur && x.cal === id);
+        const nom = (parCal[id] && parCal[id].nom) || ((listeGoogle || []).find(c => c.id === id) || {}).nom || decodeURIComponent(String(id).split('/').filter(Boolean).pop() || 'Agenda');
         etats.push(er ? {nom, ok: false, msg: er.erreur.slice(er.erreur.indexOf(' : ') + 3)} : {nom, ok: true, n: (parCal[id] || {}).n || 0}); });
-    } catch(e){ etats.push({nom: 'Google', ok: false, msg: messageErreur(e)}); } }
-  else if (AG.google && AG.google.configure) etats.push({nom: 'Google', ok: false, msg: 'compte non connecté (⚙️ Réglages → Se connecter avec Google)'});
+    } catch(e){ etats.push({nom: 'Nextcloud', ok: false, msg: messageErreur(e)}); } }
   etatAgendas = etats; renderEtatAgendas();
   clearTimeout(tReessai); if (etats.some(x => !x.ok)) tReessai = setTimeout(() => chargerAgendas(true), 120000);
   const uids = new Set(gg.map(x => x.uid).filter(Boolean));
@@ -2188,16 +2193,16 @@ async function ouvrirMenuAgendas(ancre){
     l.appendChild(lab); return lab;
   };
   if (AG.google && AG.google.connecte){
-    const t = document.createElement('div'); t.className = 'agm-s'; t.textContent = 'Google'; l.appendChild(t);
-    const lus = AG.google.lus || ['primary'];
-    (listeGoogle || []).forEach(c => ligne('google', c.id, c.nom, c.couleur, lus.includes(c.id), [c.id === (AG.google.cible || 'primary') ? 'blocs' : '', c.ecriture ? '' : 'lecture'].filter(Boolean).join(' · ')).appendChild(boutonInfo(c)));
-    if (!(listeGoogle || []).length) l.insertAdjacentHTML('beforeend', '<div class="agm-v">Liste indisponible : dans ⚙️ Réglages, déconnecte puis reconnecte Google pour autoriser Cadence à la lire.</div>');
+    const t = document.createElement('div'); t.className = 'agm-s'; t.textContent = 'Nextcloud'; l.appendChild(t);
+    const lus = AG.google.lus || [];
+    (listeGoogle || []).forEach(c => ligne('google', c.id, c.nom, c.couleur, lus.includes(c.id), [c.id === AG.google.cible ? 'blocs' : '', c.ecriture ? '' : 'lecture'].filter(Boolean).join(' · ')).appendChild(boutonInfo(c)));
+    if (!(listeGoogle || []).length) l.insertAdjacentHTML('beforeend', '<div class="agm-v">Liste indisponible : vérifie la connexion à Nextcloud dans ⚙️ Réglages.</div>');
   }
   if ((AG.agendas || []).length){
     const t = document.createElement('div'); t.className = 'agm-s'; t.textContent = 'iCal'; l.appendChild(t);
     AG.agendas.forEach(g => ligne('ical', g.nom, g.nom || 'Agenda', g.couleur, !g.masque, 'lecture'));
   }
-  if (!l.children.length) l.innerHTML = '<div class="agm-v">Aucun agenda : connecte Google dans ⚙️ Réglages.</div>';
+  if (!l.children.length) l.innerHTML = '<div class="agm-v">Aucun agenda : connecte Nextcloud dans ⚙️ Réglages.</div>';
 }
 // Pastille d'état des agendas : rouge si un agenda est injoignable, sinon discrète avec le nombre de rendez-vous
 function renderEtatAgendas(){
@@ -2405,8 +2410,8 @@ function installerRdv(el, x, d, evs){
     const f = dragFile, nt = dragNote; dragFile = null; dragNote = null; document.body.classList.remove('dragging-task'); lierAuRdv(x, f ? {tache: f} : {note: nt}); });
   if (!x.modifiable) return;
   el.querySelector('.etrash').addEventListener('click', async (ev) => { ev.stopPropagation();
-    if (!confirm(`Supprimer le rendez-vous « ${x.titre} » de ton agenda Google ?`)) return;
-    try { await cadence.googleSupprimer(x.id, x.cal); if (state.liensRdv) { delete state.liensRdv[x.cle]; save(); } toast(`🗑 « ${x.titre} » supprimé de Google Agenda.`); } catch(e){ alert(messageErreur(e)); }
+    if (!confirm(`Supprimer le rendez-vous « ${x.titre} » de ton agenda Nextcloud ?`)) return;
+    try { await cadence.googleSupprimer(x.id, x.cal); if (state.liensRdv) { delete state.liensRdv[x.cle]; save(); } toast(`🗑 « ${x.titre} » supprimé de l'agenda Nextcloud.`); } catch(e){ alert(messageErreur(e)); }
     chargerAgendas(true); });
   const debut0 = new Date(x.debut), dur = Math.round((new Date(x.fin) - debut0) / 60000);
   // étirer la fin (par 15 min)
@@ -2486,7 +2491,7 @@ let rdvEdite = null;
 function ouvrirRdv(x){
   rdvEdite = x;
   const d0 = new Date(x.debut), d1 = new Date(x.fin), hm = (d) => `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
-  $('#rvHead').textContent = x.modifiable ? 'Rendez-vous Google' : `Rendez-vous · ${x.agenda} (lecture seule)`;
+  $('#rvHead').textContent = x.modifiable ? `Rendez-vous · ${x.agenda}` : `Rendez-vous · ${x.agenda} (lecture seule${x.recurrent ? ' : récurrent, à modifier dans Nextcloud' : ''})`;
   $('#rvTitle').value = x.titre; $('#rvLieu').value = x.lieu || ''; $('#rvDesc').value = (x.description || '').replace(new RegExp(`\\n*${MARQ}[\\s\\S]*?${MARQF}`), '').trimEnd();
   $('#rvDate').value = isoOf(d0); $('#rvStart').value = x.allDay ? '' : hm(d0); $('#rvEnd').value = x.allDay ? '' : hm(d1);
   ['#rvTitle', '#rvLieu', '#rvDesc', '#rvDate', '#rvStart', '#rvEnd'].forEach(id => $(id).disabled = !x.modifiable);
@@ -2505,7 +2510,7 @@ function dessinerLiensRdv(){
     r.querySelector('button').onclick = async () => { await delierDuRdv(x, {note: n.nom}); dessinerLiensRdv(); }; box.appendChild(r); });
 }
 $('#rvCancel').onclick = () => $('#dlgRdv').close();
-$('#rvDel').onclick = async () => { const x = rdvEdite; if (!confirm(`Supprimer « ${x.titre} » de ton agenda Google ?`)) return;
+$('#rvDel').onclick = async () => { const x = rdvEdite; if (!confirm(`Supprimer « ${x.titre} » de ton agenda Nextcloud ?`)) return;
   try { await cadence.googleSupprimer(x.id, x.cal); if (state.liensRdv){ delete state.liensRdv[x.cle]; save(); } $('#dlgRdv').close(); } catch(e){ alert(messageErreur(e)); } chargerAgendas(true); };
 $('#rvForm').onsubmit = async (ev) => {
   ev.preventDefault(); const x = rdvEdite; if (!x.modifiable){ $('#dlgRdv').close(); return; }
@@ -2556,7 +2561,7 @@ async function basculerSyncBloc(grp, activer){
     const vus = new Set(), liste = aEffacer.filter(r => !vus.has(r.x.cle) && vus.add(r.x.cle));
     if (liste.length){
       const fmt = (x) => x.allDay ? 'journée' : new Date(x.debut).toLocaleString('fr-FR', {weekday: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit'});
-      if (!confirm(`Désynchroniser « ${grp[0].title} » va supprimer de ton agenda Google :\n\n${liste.map(r => '• ' + r.x.titre + ' (' + fmt(r.x) + ')' + (r.x.recurrent ? ' — une occurrence d\'un rendez-vous récurrent' : '')).join('\n')}\n\nCadence en garde une copie : ils seront recréés si tu resynchronises la case.`)) return;
+      if (!confirm(`Désynchroniser « ${grp[0].title} » va supprimer de ton agenda Nextcloud :\n\n${liste.map(r => '• ' + r.x.titre + ' (' + fmt(r.x) + ')' + (r.x.recurrent ? ' — une occurrence d\'un rendez-vous récurrent' : '')).join('\n')}\n\nCadence en garde une copie : ils seront recréés si tu resynchronises la case.`)) return;
       for (const {e, x} of liste){
         try {
           await cadence.googleSupprimer(x.id, x.cal);
@@ -2582,11 +2587,11 @@ async function basculerSyncBloc(grp, activer){
         }
         if (reste.length) rdvSupprimes()[k] = reste; else delete rdvSupprimes()[k];
       }
-      if (activer){ if (m[k]) continue; if (g){ const ev = evBloc(e), cal = AG.google.cible || 'primary'; const id = await cadence.googleBloc({...ev, cal}); m[k] = {id, emp: JSON.stringify(ev), cal}; } else m[k] = {id: null, emp: ''}; }
+      if (activer){ if (m[k]) continue; if (g){ const ev = evBloc(e), cal = AG.google.cible; const id = await cadence.googleBloc({...ev, cal}); m[k] = {id, emp: JSON.stringify(ev), cal}; } else m[k] = {id: null, emp: ''}; }
       else if (m[k]){ if (g && m[k].id) await cadence.googleBlocRetirer(m[k].id, m[k].cal); delete m[k]; }
     }
     const nr = grp.reduce((n, g) => n + rdvDuBloc(g.id).length, 0) - nSuppr, pl = (n) => n > 1 ? 's' : '';
-    const txtR = (nSuppr ? ` · ${nSuppr} rendez-vous supprimé${pl(nSuppr)} de Google (copie gardée)` : '') + (nRecrees ? ` · ${nRecrees} rendez-vous recréé${pl(nRecrees)} dans Google` : '') + (nr > 0 ? ` · ${nr} rendez-vous ${activer ? 'affiché' : 'masqué'}${pl(nr)}` : '');
+    const txtR = (nSuppr ? ` · ${nSuppr} rendez-vous supprimé${pl(nSuppr)} de Nextcloud (copie gardée)` : '') + (nRecrees ? ` · ${nRecrees} rendez-vous recréé${pl(nRecrees)} dans Nextcloud` : '') + (nr > 0 ? ` · ${nr} rendez-vous ${activer ? 'affiché' : 'masqué'}${pl(nr)}` : '');
     const jr = grp.length === 1 ? ` ${DAYS[grp[0].d].toLowerCase()}` : '';
     toast(activer ? `📆 « ${grp[0].title} »${jr} synchronisée${txtR}.` : `📆 « ${grp[0].title} »${jr} désynchronisée${txtR}.`);
   } catch(err){ alert(messageErreur(err)); }
@@ -2606,7 +2611,7 @@ async function syncBlocs(){
       if (semK !== sem) continue;
       const ev = evBloc(e), emp = JSON.stringify(ev);
       if (m[k].emp === emp) continue;
-      const cal = m[k].cal || (AG.google && AG.google.cible) || 'primary'; m[k] = {id: await cadence.googleBloc({...ev, id: m[k].id || undefined, cal}), emp, cal}; change = true;
+      const cal = (m[k].cal && String(m[k].cal).startsWith('/') ? m[k].cal : '') || (AG.google && AG.google.cible); m[k] = {id: await cadence.googleBloc({...ev, id: m[k].id || undefined, cal}), emp, cal}; change = true;
     }
   } catch(err){ toast('📆 ' + messageErreur(err)); }
   finally { syncEnCours = false; }
@@ -3971,29 +3976,37 @@ $('#btnSettings').onclick = () => ouvrirReglages(false);
 async function remplirAgendasReglages(){
   try { AG = await cadence.agendasGet(); } catch(e){}
   const g = AG.google || {};
-  $('#sGConnect').classList.toggle('hidden', !!g.connecte); $('#sGOff').classList.toggle('hidden', !g.connecte);
-  $('#sGState').textContent = g.connecte ? '✓ Connecté : tes rendez-vous s\'affichent et se modifient dans Cadence ; l\'icône calendrier d\'un bloc l\'envoie dans l\'agenda choisi ci-dessous.'
-    : g.configure ? 'Connecte ton compte : une page Google s\'ouvre dans ton navigateur, tu acceptes, et c\'est tout.'
-    : 'Cette version de Cadence n\'a pas d\'accès Google intégré : mets-la à jour.';
-  $('#sGConnect').disabled = !g.configure;
+  $('#sGConnect').classList.toggle('hidden', !!g.connecte); $('#sGOff').classList.toggle('hidden', !g.connecte); $('#sNcForm').classList.toggle('hidden', !!g.connecte);
+  if (!g.connecte){ if (!$('#sNcUrl').value) $('#sNcUrl').value = g.url || ''; if (!$('#sNcUser').value) $('#sNcUser').value = g.user || ''; }
+  $('#sGState').textContent = g.connecte ? `✓ Connecté à ${g.url ? new URL(g.url).host : 'Nextcloud'} (${g.user || '…'}) : tes rendez-vous s'affichent et se modifient dans Cadence ; l'icône calendrier d'un bloc l'envoie dans l'agenda choisi ci-dessous.`
+    : 'Indique l\'adresse de ton Nextcloud, ton identifiant et un mot de passe d\'application, puis « Se connecter ».';
   remplirCible(g);
 }
 async function enregistrerAgendasReglages(){ chargerAgendas(true); }
 $('#sGConnect').onclick = async () => {
-  try { $('#sGState').textContent = 'Une page Google s\'ouvre dans ton navigateur : accepte, puis reviens ici…';
-        AG.google = await cadence.googleConnecter(); remplirAgendasReglages(); toast('📆 Google Agenda connecté.'); chargerAgendas(true); syncGoogle(); }
+  const b = $('#sGConnect'); b.disabled = true; $('#sGState').textContent = 'Connexion à Nextcloud…';
+  try { AG.google = await cadence.ncConnecter($('#sNcUrl').value, $('#sNcUser').value, $('#sNcPass').value); $('#sNcPass').value = '';
+        oublierBlocsGoogle(); remplirAgendasReglages(); toast('📆 Nextcloud connecté.'); chargerAgendas(true); syncGoogle(); }
   catch(e){ alert(messageErreur(e)); remplirAgendasReglages(); }
+  b.disabled = false;
 };
+// Passage de Google à Nextcloud : les blocs synchronisés gardent leur synchro, mais leurs copies seront recréées dans Nextcloud
+function oublierBlocsGoogle(){
+  const m = gBlocs(); let n = 0;
+  Object.keys(m).forEach(k => { if (m[k] && m[k].id && !String(m[k].id).startsWith('/')){ m[k] = {id: null, emp: ''}; n++; } });
+  if (state.agendaFournisseur !== 'nextcloud'){ state.agendaFournisseur = 'nextcloud'; n++; }
+  if (n) save();
+}
 async function remplirCible(g){
   const z = $('#sGCibleZ'), sel = $('#sGCible');
   if (!g || !g.connecte){ z.classList.add('hidden'); return; }
   z.classList.remove('hidden'); sel.innerHTML = '<option>Chargement…</option>';
-  try { listeGoogle = await cadence.googleAgendas(); } catch(e){ listeGoogle = listeGoogle || []; }
+  try { listeGoogle = await cadence.googleAgendas(); AG = await cadence.agendasGet(); g = AG.google || g; } catch(e){ listeGoogle = listeGoogle || []; }
   sel.innerHTML = ''; (listeGoogle || []).filter(c => c.ecriture).forEach(c => sel.add(new Option(c.nom + (c.principal ? ' (principal)' : ''), c.id)));
-  if (!sel.options.length) sel.add(new Option('Agenda principal', 'primary'));
-  sel.value = g.cible || 'primary';
-  const lus = new Set(g.lus || ['primary']), box = $('#sGLus'); box.innerHTML = '';
-  if (!(listeGoogle || []).length){ box.innerHTML = '<div class="set-hint">Liste indisponible : clique sur « Se déconnecter » puis « Se connecter avec Google » pour autoriser Cadence à lire la liste de tes agendas.</div>'; return; }
+  if (!sel.options.length) sel.add(new Option('Aucun agenda modifiable', ''));
+  sel.value = g.cible || (sel.options[0] && sel.options[0].value) || '';
+  const lus = new Set(g.lus || []), box = $('#sGLus'); box.innerHTML = '';
+  if (!(listeGoogle || []).length){ box.innerHTML = '<div class="set-hint">Liste indisponible : vérifie la connexion à Nextcloud (adresse, identifiant, mot de passe d\'application).</div>'; return; }
   listeGoogle.forEach(c => { const lab = document.createElement('label'); lab.className = 'agm-i';
     lab.innerHTML = `<input type="checkbox"${lus.has(c.id) ? ' checked' : ''}><i style="background:${esc(c.couleur || '#888')}"></i><span>${esc(c.nom)}</span><em>${c.ecriture ? '' : 'lecture'}</em>`;
     lab.querySelector('input').onchange = async (ev) => { await cadence.agendaAfficher('google', c.id, ev.target.checked); AG = await cadence.agendasGet(); chargerAgendas(true); };
