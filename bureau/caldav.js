@@ -37,7 +37,7 @@ async function requete(cfg, methode, url, { corps, entetes = {}, ok = [] } = {})
     } });
   } catch (e) {
     const m = String(e && (e.message || e));
-    if (/CERT|certificate|SSL/i.test(m)) throw new Error("Nextcloud : certificat HTTPS refusé (certificat auto-signé ?). Il faut un certificat valide, par exemple Let's Encrypt.");
+    if (/CERT|certificate|SSL/i.test(m)) throw new Error("Nextcloud : certificat HTTPS non reconnu (auto-signé, ou il a changé). Reconnecte-toi dans ⚙️ Réglages pour l'accepter.");
     throw new Error(`Nextcloud injoignable (${m}).`);
   }
   if (r.status === 401) throw new Error('Nextcloud : identifiant ou mot de passe d\'application refusé.');

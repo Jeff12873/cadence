@@ -6,7 +6,7 @@
 // Rien de personnel n'est stocké dans l'application : le chemin du coffre vit dans le dossier
 // de configuration de l'utilisateur, la semaine type dans un fichier du coffre.
 
-const { app, BrowserWindow, protocol, net, ipcMain, dialog, shell, clipboard, safeStorage } = require('electron');
+const { app, BrowserWindow, protocol, net, ipcMain, dialog, shell, clipboard, safeStorage, session } = require('electron');
 const path = require('node:path');
 const fs = require('node:fs');
 const fsp = require('node:fs/promises');
@@ -755,13 +755,57 @@ ipcMain.handle('google-agendas', async () => {
   await enregistrerConfig();
   return l;
 });
+// Certificat épinglé : un certificat non reconnu n'est accepté que s'il correspond exactement
+// à celui que l'utilisateur a approuvé pour ce serveur (config.nc.certificat = {hote, empreinte}).
+const verifCertificat = (req, rappel) => {
+  if (req.verificationResult === 'net::OK') return rappel(-3);
+  const pin = (config.nc || {}).certificat;
+  rappel(pin && pin.hote === req.hostname && pin.empreinte === (req.certificate || {}).fingerprint ? 0 : -3);
+};
+// Lit le certificat présenté par le serveur (empreinte au même format que Chromium : sha256/base64)
+const lireCertificat = (hote, port) => new Promise((ok, ko) => {
+  const tls = require('node:tls'), crypto = require('node:crypto');
+  const so = tls.connect({ host: hote, port, servername: require('node:net').isIP(hote) ? undefined : hote, rejectUnauthorized: false, timeout: 8000 }, () => {
+    const c = so.getPeerCertificate(), nom = (x) => (x && (x.CN || x.O)) || '?';
+    ok({ autorise: so.authorized, empreinte: 'sha256/' + crypto.createHash('sha256').update(c.raw).digest('base64'), sujet: nom(c.subject), emetteur: nom(c.issuer), fin: c.valid_to ? new Date(c.valid_to).toLocaleDateString('fr-FR') : '?' });
+    so.end();
+  });
+  so.on('timeout', () => { so.destroy(); ko(new Error(`Nextcloud injoignable (${hote}:${port}).`)); });
+  so.on('error', (e) => ko(new Error(`Nextcloud injoignable (${e.code || e.message}).`)));
+});
+const activerVerifCertificat = () => session.defaultSession.setCertificateVerifyProc(verifCertificat);
 // Connexion : vérifie l'accès puis retient l'adresse, l'identifiant et le mot de passe d'application (chiffré)
 ipcMain.handle('nc-connecter', async (evenement, url, user, pass) => {
   const cfg = { url: caldav.racine(url), user: String(user || '').trim(), pass: String(pass || '') };
   if (!cfg.user || !cfg.pass) throw new Error('Indique ton identifiant et ton mot de passe d\'application.');
-  await caldav.tester(cfg);
+  const adresse = new URL(cfg.url), hote = adresse.hostname, ancienCert = (config.nc || {}).certificat;
+  let certificat = ancienCert && ancienCert.hote === hote ? ancienCert : null;
+  if (adresse.protocol === 'https:') {
+    // Avant la première requête : un certificat non reconnu (Nextcloud local, auto-signé) ne sera
+    // accepté que si l'utilisateur fait confiance à CE certificat précis. (Chromium garde un refus en
+    // mémoire jusqu'au redémarrage : il faut donc décider avant d'interroger le serveur.)
+    const vu = await lireCertificat(hote, +adresse.port || 443);
+    if (!vu.autorise && !(certificat && certificat.empreinte === vu.empreinte)) {
+      const r = await dialog.showMessageBox(BrowserWindow.fromWebContents(evenement.sender), {
+        type: 'warning', buttons: ['Faire confiance à ce certificat', 'Annuler'], defaultId: 1, cancelId: 1,
+        title: 'Certificat non reconnu',
+        message: `Le certificat de ${hote} n'est pas signé par une autorité reconnue.`,
+        detail: `C'est normal pour un Nextcloud installé chez soi (certificat auto-signé). Ne fais confiance que si c'est bien ton serveur.\n\nÉmis pour : ${vu.sujet}\nÉmis par : ${vu.emetteur}\nValable jusqu'au : ${vu.fin}\nEmpreinte : ${vu.empreinte}\n\nSeul ce certificat sera accepté, et seulement pour ${hote}. S'il change, Cadence redemandera.`,
+      });
+      if (r.response !== 0) throw new Error('Connexion annulée : certificat non accepté.');
+      certificat = { hote, empreinte: vu.empreinte };
+    }
+    if (vu.autorise) certificat = null;
+  }
+  config.nc = { ...(config.nc || {}), certificat };   // la vérification lit config.nc.certificat
+  try { await caldav.tester(cfg); }
+  catch (e) {
+    if (certificat && /certificat/i.test(e.message)) throw new Error('Certificat accepté : redémarre Cadence puis reconnecte-toi pour terminer.');
+    throw e;
+  }
   const ancien = config.nc || {}, memeCompte = ancien.url === cfg.url && ancien.user === cfg.user;
   config.nc = { ...(memeCompte ? ancien : {}), url: cfg.url, user: cfg.user, mdp: chiffrer(cfg.pass) };
+  if (certificat) config.nc.certificat = certificat; else delete config.nc.certificat;
   delete config.google; delete config.googleSync; delete config.agendas;   // l'ancien accès Google n'est plus utilisé
   await enregistrerConfig(); return etatGoogle();
 });
@@ -915,6 +959,7 @@ function capturer(fenetre, sortie) {
 app.setName('Cadence');
 app.whenReady().then(() => {
   chargerConfig();
+  activerVerifCertificat();
   // premier ordinateur mis à jour : il note dans le coffre le fichier de la semaine qu'il utilise
   if (config.coffre && !donneesPartagees() && fs.existsSync(path.join(config.coffre, config.donnees || 'Cadence.json'))) noterDonneesPartagees(config.donnees || 'Cadence.json');
   servirFichiers();
