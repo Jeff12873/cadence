@@ -12,6 +12,7 @@ const fs = require('node:fs');
 const fsp = require('node:fs/promises');
 const { pathToFileURL } = require('node:url');
 const caldav = require('./caldav');
+const fusion = require('./fusion');
 caldav.setFetch((...a) => net.fetch(...a));
 
 const RACINE = path.join(__dirname, '..');
@@ -191,17 +192,103 @@ ipcMain.handle('regler-donnees', async (evenement, relatif) => {
   return config.donnees;
 });
 
+// Plusieurs ordinateurs partagent Cadence.json (Syncthing, Nextcloud…). Chaque ordinateur retient
+// localement la dernière version qu'il a lue ou écrite (l'« ancêtre ») : avant d'enregistrer, si le
+// fichier a changé entre-temps (arrivé d'un autre ordinateur), on fusionne au lieu d'écraser.
+const FICHIER_ANCETRE = () => path.join(app.getPath('userData'), 'ancetre-donnees.json');
+let ancetre;   // {fichier, donnees}
+function lireAncetre(f) {
+  if (ancetre === undefined) { try { ancetre = JSON.parse(fs.readFileSync(FICHIER_ANCETRE(), 'utf8')); } catch { ancetre = null; } }
+  return ancetre && ancetre.fichier === f ? ancetre.donnees : undefined;
+}
+async function noterAncetre(f, donnees) {
+  ancetre = { fichier: f, donnees };
+  try { await ecrireAtomique(FICHIER_ANCETRE(), JSON.stringify(ancetre)); } catch { /* sans gravité */ }
+}
+const lireJson = async (f) => { try { return JSON.parse(await fsp.readFile(f, 'utf8')); } catch (e) { if (e.code === 'ENOENT') return undefined; throw e; } };
+
 ipcMain.handle('lire-donnees', async () => {
-  try { return JSON.parse(await fsp.readFile(fichierDonnees(), 'utf8')); }
-  catch (e) { if (e.code === 'ENOENT' || !config.coffre) return null; throw e; }
+  if (!config.coffre) return null;
+  const f = fichierDonnees(), d = await lireJson(f);
+  if (d === undefined) return null;
+  await noterAncetre(f, d);
+  return d;
 });
 
 ipcMain.handle('ecrire-donnees', async (evenement, donnees) => {
   const f = fichierDonnees();
   await fsp.mkdir(path.dirname(f), { recursive: true });
+  let disque; try { disque = await lireJson(f); } catch { disque = undefined; }   // illisible : on réécrit
+  const base = lireAncetre(f);
+  let resultat = donnees;
+  if (disque !== undefined && base !== undefined && !fusion.egal(disque, base)) resultat = fusion.fusion3(base, donnees, disque);
+  if (disque !== undefined && fusion.egal(resultat, disque)) { await noterAncetre(f, disque); return; }   // rien de neuf : on n'écrit pas
   dernierEcritDonnees = Date.now();
-  await ecrireAtomique(f, JSON.stringify(donnees, null, 2) + '\n');
+  await ecrireAtomique(f, JSON.stringify(resultat, null, 2) + '\n');
+  // Fusion faite : l'interface recharge. D'ici là, l'ancêtre reste sa version à elle, pour qu'un
+  // enregistrement qui partirait avant le rechargement fusionne encore au lieu d'effacer.
+  const fusionne = !fusion.egal(resultat, donnees);
+  await noterAncetre(f, fusionne ? donnees : resultat);
+  if (fusionne) prevenir('donnees-changees');
 });
+
+// Copies en conflit de Syncthing (« Cadence.sync-conflict-…json ») : proposées à la fusion. Rien n'est perdu :
+// ce qui manque est ajouté, l'ancienne version et les copies sont rangées dans le dossier local « sauvegardes ».
+let conflitsRefuses = false, cheminProgramme = null, enFusion = false;
+const DOSSIER_SAUVEGARDES = () => path.join(app.getPath('userData'), 'sauvegardes');
+async function ranger(fichier) {
+  await fsp.mkdir(DOSSIER_SAUVEGARDES(), { recursive: true });
+  const dest = path.join(DOSSIER_SAUVEGARDES(), path.basename(fichier));
+  await fsp.copyFile(fichier, dest); await fsp.unlink(fichier);
+}
+const horsSection = (t) => { const i = t.indexOf(DEBUT), j = t.indexOf(FIN); return (i >= 0 && j > i ? t.slice(0, i) + t.slice(j + FIN.length) : t).trim(); };
+async function chercherConflits() {
+  if (!config.coffre) return { donnees: [], programme: [] };
+  const f = fichierDonnees(), lister = async (fich) => { try { return (await fsp.readdir(path.dirname(fich))).filter(n => fusion.estConflitDe(path.basename(fich), n)).sort().map(n => path.join(path.dirname(fich), n)); } catch { return []; } };
+  const donnees = await lister(f);
+  let programme = [];
+  if (cheminProgramme) {   // copies de la note du programme du jour : rangées si elles ne diffèrent que par la partie écrite par Cadence
+    let actuel = ''; try { actuel = await fsp.readFile(cheminProgramme, 'utf8'); } catch { /* absente */ }
+    for (const c of await lister(cheminProgramme)) { try { if (horsSection(await fsp.readFile(c, 'utf8')) === horsSection(actuel)) programme.push(c); } catch { /* illisible */ } }
+  }
+  return { donnees, programme };
+}
+async function absorberConflits() {
+  if (conflitsRefuses || enFusion || !config.coffre) return;
+  enFusion = true;
+  try {
+    const tout = await chercherConflits(), programme = tout.programme;
+    // Seules les copies récentes sont fusionnées ; les plus anciennes ramèneraient des blocs périmés : elles sont seulement rangées.
+    const dateCopie = (c) => { const m = path.basename(c).match(/sync-conflict-(\d{4})(\d\d)(\d\d)-(\d\d)(\d\d)(\d\d)-/); return m ? new Date(+m[1], m[2] - 1, +m[3], +m[4], +m[5], +m[6]).getTime() : 0; };
+    const limite = Date.now() - 3 * 86400000;
+    const donnees = tout.donnees.filter(c => dateCopie(c) >= limite), vieilles = tout.donnees.filter(c => dateCopie(c) < limite);
+    if (!tout.donnees.length && !programme.length) return;
+    const fenetre = BrowserWindow.getAllWindows()[0];
+    if (tout.donnees.length) {
+      const r = await dialog.showMessageBox(fenetre, {
+        type: 'question', buttons: [donnees.length ? 'Fusionner' : 'Ranger les copies', 'Plus tard'], defaultId: 0, cancelId: 1, title: 'Versions en conflit',
+        message: `${tout.donnees.length} version${tout.donnees.length > 1 ? 's' : ''} en conflit de ta semaine ${tout.donnees.length > 1 ? 'ont été trouvées' : 'a été trouvée'}.`,
+        detail: `La synchronisation en crée quand deux ordinateurs enregistrent avant d'avoir reçu la version de l'autre.\n\n${donnees.length ? `Fusionner ajoute à ta semaine ce qui manque dans ${donnees.length > 1 ? `les ${donnees.length} copies récentes` : 'la copie récente'} (blocs, XP, reports…). Rien n'est perdu ; un élément supprimé d'un seul côté peut réapparaître.` : ''}${vieilles.length ? `${donnees.length ? '\n' : ''}${vieilles.length > 1 ? `Les ${vieilles.length} copies de plus de 3 jours sont` : 'La copie de plus de 3 jours est'} seulement rangée${vieilles.length > 1 ? 's' : ''}, sans fusion.` : ''}\n\nL'ancienne version et les copies sont rangées dans le dossier « sauvegardes » de Cadence sur cet ordinateur.`,
+      });
+      if (r.response !== 0) { conflitsRefuses = true; return; }
+      const f = fichierDonnees();
+      let courant = await lireJson(f);
+      await fsp.mkdir(DOSSIER_SAUVEGARDES(), { recursive: true });
+      if (courant !== undefined) await fsp.copyFile(f, path.join(DOSSIER_SAUVEGARDES(), `${path.basename(f, '.json')}.avant-fusion-${Date.now()}.json`));
+      for (const c of donnees) { try { const autre = JSON.parse(await fsp.readFile(c, 'utf8')); courant = courant === undefined ? autre : fusion.union(courant, autre); } catch { /* copie illisible : rangée telle quelle */ } }
+      if (donnees.length && courant !== undefined) {
+        dernierEcritDonnees = Date.now();
+        await ecrireAtomique(f, JSON.stringify(courant, null, 2) + '\n');
+        await noterAncetre(f, courant);
+      }
+      for (const c of tout.donnees) await ranger(c);
+      prevenir('donnees-changees');
+      if (fenetre) fenetre.webContents.send('conflits-fusionnes', donnees.length, vieilles.length);
+    }
+    for (const c of programme) await ranger(c);
+  } catch (e) { console.warn('fusion des conflits', e); }
+  finally { enFusion = false; }
+}
 
 ipcMain.handle('lire-taches', async () => {
   if (!config.coffre) return [];
@@ -566,6 +653,7 @@ ipcMain.handle('lister-notes', async (evenement, relatif) => {
 const DEBUT = '%% cadence:debut %%', FIN = '%% cadence:fin %%';
 ipcMain.handle('ecrire-section', async (evenement, relatif, nom, section, siChange) => {
   const chemin = fichierNote(relatif, nom);
+  cheminProgramme = chemin;
   const bloc = `${DEBUT}\n${String(section).trim()}\n${FIN}`;
   let texte = '';
   try { texte = await fsp.readFile(chemin, 'utf8'); } catch (e) { if (e.code !== 'ENOENT') throw e; }
@@ -903,6 +991,7 @@ function surveiller() {
     const f = fichierDonnees();
     veilleurs.push(fs.watch(path.dirname(f), (type, nom) => {
       if (nom === path.basename(f) && Date.now() - dernierEcritDonnees > 1500) prevenir('donnees-changees');
+      if (nom && fusion.estConflitDe(path.basename(f), nom)) { clearTimeout(minuteries.conflits); minuteries.conflits = setTimeout(absorberConflits, 3000); }
     }));
   } catch { /* dossier absent */ }
 }
@@ -937,6 +1026,7 @@ function creerFenetre() {
     if (!url.startsWith('app://cadence/')) evenement.preventDefault();
   });
   fenetre.loadURL('app://cadence/index.html');
+  fenetre.webContents.once('did-finish-load', () => setTimeout(absorberConflits, 6000));
   if (process.env.CADENCE_CAPTURE) capturer(fenetre, process.env.CADENCE_CAPTURE);
 }
 

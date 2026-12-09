@@ -1350,6 +1350,7 @@ const AIDE = [
   <li>En haut du panneau des tâches, Cadence propose chaque jour <b>un petit message</b> à la personne à qui tu n'as pas écrit depuis le plus longtemps : chacun son tour.</li>
   <li><b>✓ C'est fait</b> note la date ; <b>Un autre</b> propose quelqu'un d'autre pour aujourd'hui.</li>
   <li>Au-delà de 3 semaines, la personne passe en orange.</li></ol>`},
+ {t: '10. Plusieurs ordinateurs', h: `<p>Ta semaine (Cadence.json) peut être partagée par plusieurs ordinateurs grâce à la synchronisation du coffre (Syncthing…). Avant d'enregistrer, Cadence regarde si l'autre ordinateur a changé la semaine entre-temps : il <b>fusionne</b> les deux au lieu d'écraser. Il n'écrit rien quand rien n'a changé.</p><p>Si la synchronisation a quand même créé des <b>copies en conflit</b> (« Cadence.sync-conflict-… »), Cadence propose de les fusionner : ce qui manque est ajouté (blocs, XP, reports…). Un élément supprimé d'un seul côté peut réapparaître. Les copies de plus de 3 jours sont seulement rangées. L'ancienne version et les copies vont dans le dossier « sauvegardes » de Cadence sur l'ordinateur, rien n'est effacé. Les copies en conflit de la note du programme du jour sont rangées de la même façon, si elles ne diffèrent que par la partie écrite par Cadence.</p>`},
  {t: 'Astuces et raccourcis', h: `<ul><li><b>F1</b> : ouvrir ce guide. <b>Échap</b> : fermer une fenêtre.</li>
   <li>Déposer une tâche sur un bloc d'une autre catégorie : Cadence demande confirmation.</li>
   <li><b>Ctrl+S</b> dans une note : enregistrer tout de suite.</li>
@@ -4073,6 +4074,7 @@ async function demarrer(){
   });
   cadence.surChangementTaches(chargerTaches);
   cadence.surChangementDonnees(async () => { await chargerDonnees(); render(); });
+  cadence.surConflitsFusionnes((n, v) => toast(`🔀 ${n ? `${n} version${n > 1 ? 's' : ''} en conflit fusionnée${n > 1 ? 's' : ''} dans ta semaine` : 'Rien à fusionner'}${v ? ` · ${v} ancienne${v > 1 ? 's' : ''} copie${v > 1 ? 's' : ''} rangée${v > 1 ? 's' : ''}` : ''}.`));
 }
 if (!BUREAU && ensureIds()) save();
 window.addEventListener('resize', drawNow);
