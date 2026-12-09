@@ -338,6 +338,28 @@ ipcMain.handle('planifier', async (evenement, nom, valeur, mtime) => {
   return true;
 });
 
+// Échéance (due) d'une tâche, glissée sur l'agenda
+ipcMain.handle('fixer-echeance', async (evenement, nom, valeur, mtime) => {
+  if (!/^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2})?$/.test(valeur || '')) throw new Error('Date invalide.');
+  const tn = reglagesTaskNotes();
+  const { chemin, texte } = await lireVerifie(nom, mtime);
+  let nouveau = changerCle(texte, champ(tn, 'due'), valeur);
+  nouveau = changerCle(nouveau, champ(tn, 'dateModified'), maintenant());
+  await ecrireAtomique(chemin, nouveau);
+  return true;
+});
+// Durée d'une tâche (estimation TaskNotes, en minutes), réglée en étirant son mini-bloc
+ipcMain.handle('fixer-duree', async (evenement, nom, minutes, mtime) => {
+  const n = Math.round(Number(minutes));
+  if (!(n > 0 && n <= 24 * 60)) throw new Error('Durée invalide.');
+  const tn = reglagesTaskNotes();
+  const { chemin, texte } = await lireVerifie(nom, mtime);
+  let nouveau = changerCle(texte, champ(tn, 'timeEstimate'), String(n));
+  nouveau = changerCle(nouveau, champ(tn, 'dateModified'), maintenant());
+  await ecrireAtomique(chemin, nouveau);
+  return true;
+});
+
 // Déplacer une tâche récurrente : nouvelle date prévue + règle décalée (toutes les prochaines échéances suivent)
 ipcMain.handle('planifier-recurrente', async (evenement, nom, valeur, regle, mtime) => {
   if (!/^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2})?$/.test(valeur || '')) throw new Error('Date invalide.');

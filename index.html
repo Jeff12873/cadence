@@ -490,7 +490,12 @@ body.retro .ev .gsync.on{box-shadow:2px 2px 0 var(--pxs);border:1.5px solid var(
 .agm-info{border:1px solid var(--line);background:var(--paper);color:var(--muted);border-radius:6px;font:inherit;font-size:10.5px;padding:1px 6px;cursor:pointer;white-space:nowrap}
 .agm-info.on{color:var(--ink);border-color:var(--accent);font-weight:700}
 .ext.rdvbloc.info{z-index:6}
-.ext.tachebloc{z-index:9}
+.ext.tachebloc{z-index:9;cursor:grab}
+.ext.tachebloc.lifted{opacity:.45}
+.ext.tachebloc .eb{height:100%;box-sizing:border-box;overflow:hidden}
+.fantome{opacity:.75;border:2px dashed var(--accent);border-radius:8px;padding:4px;margin:4px 0 10px;animation:fantome .25s ease-out}
+.fantome-t{font-size:11.5px;font-weight:700;color:var(--muted);padding:2px 4px 4px}
+@keyframes fantome{from{opacity:0;transform:translateX(12px)}to{opacity:.75;transform:none}}
 .ext.tachebloc .eb{background:color-mix(in srgb, var(--accent) 22%, var(--card));color:var(--ink);border:1.5px solid var(--accent);border-left-width:4px;padding:1px 5px;box-shadow:0 1px 4px rgba(0,0,0,.25)}
 .ext.tachebloc .eb b::before{content:none}
 .ext.tachebloc .eb span{color:var(--muted, inherit);opacity:.85}
@@ -1287,7 +1292,7 @@ const AIDE = [
   <ol><li><b>Créer</b> : dans un espace vide, <b>clique et glisse</b> vers le haut ou le bas ; la plage suit ta souris avec ses heures, et le bloc est créé sur cette durée quand tu relâches (Nextcloud connecté : tu choisis bloc Cadence ou rendez-vous Nextcloud). Dans la fenêtre du nouveau bloc, choisis sa <b>liste</b> (catégorie) : le bloc prend son nom et sa couleur ; ce que tu tapes dans « Tâche à faire dans ce bloc » devient une <b>tâche</b> TaskNotes datée au début du bloc.</li>
   <li><b>Modifier</b> : double-clic sur le bloc (titre, horaires, catégorie, tag ou projet, jours).</li>
   <li><b>Déplacer</b> : glisse le bloc. <b>Étirer</b> : tire son bord du bas. Le pas (30, 15 ou 1 min) se règle dans <b>⚙️ Réglages → Pas de la grille</b>.</li>
-  <li><b>Tâches datées à l'heure</b> (date prévue ou échéance avec une heure, posée dans Cadence ou TaskForge) : elles apparaissent comme un <b>mini-bloc de 30 min</b> dans la colonne du jour (📌 prévue, ⏳ échéance, sur le côté droit si un rendez-vous ou la fin d'un bloc chevauche). Une tâche dont l'heure tombe dans un bloc Cadence n'a pas de mini-bloc : elle compte dans ce bloc. Clic : la retrouver dans la liste ; double-clic : la modifier. Sans heure, elles restent comptées par la pastille 📅 en tête du jour.</li>
+  <li><b>Tâches datées à l'heure</b> (date prévue ou échéance avec une heure, posée dans Cadence ou TaskForge) : elles apparaissent comme un <b>mini-bloc</b> dans la colonne du jour (30 min, ou la durée estimée de la tâche) (📌 prévue, ⏳ échéance, sur le côté droit si un rendez-vous ou la fin d'un bloc chevauche). Une tâche dont l'heure tombe dans un bloc Cadence n'a pas de mini-bloc : elle compte dans ce bloc. <b>Clic</b> : la voir dans la liste (si les filtres la masquent, un aperçu « fantôme » s'affiche en haut du panneau et disparaît au clic ailleurs) ; <b>double-clic</b> : la modifier. <b>Glisser</b> le mini-bloc la déplace à un autre jour ou une autre heure, après confirmation (pour une échéance, c'est l'échéance qui bouge ; pour une tâche récurrente, toute la série suit). <b>Tirer le bord du bas</b> change sa durée (enregistrée comme estimation de la tâche). Sans heure, elles restent comptées par la pastille 📅 en tête du jour.</li>
   <li><b>Supprimer</b> : survole-le puis 🗑 ; une notification permet d'<b>annuler</b>.</li></ol>
   <p>Les blocs identiques sur des jours qui se suivent sont fusionnés visuellement. Un bloc trop petit pour son contenu s'écrit sur une ligne ; un <b>▾</b> l'indique : <b>clique dessus</b> pour voir toutes ses tâches dans la colonne de droite.</p>
   <p><b>Clique sur le nom d'un jour</b> pour voir à droite toutes les tâches de la journée (par bloc) ; la journée en cours est légèrement teintée.</p>
@@ -2327,6 +2332,8 @@ $('#sAmb').onchange = (ev) => { store.set(AMBKEY, ev.target.value); appliquerAmb
 $('#sPas').onchange = (ev) => { state.pas = +ev.target.value; save(); toast(`Pas de la grille : ${state.pas} min.`); };
 /* ---------- Tâches datées à l'heure : un mini-bloc de 30 min dans la colonne du jour ---------- */
 const DUREE_TACHE = 30;
+// Durée du mini-bloc : l'estimation de la tâche (timeEstimate, en minutes), sinon 30 min
+const dureeTache = (t) => { const n = parseInt(t.estimate, 10); return n > 0 ? Math.min(n, 24 * 60) : DUREE_TACHE; };
 const heureTache = (t) => { const s = t.scheduled || t.due || ''; return s.length > 10 ? tmin(s.slice(11)) : null; };
 function dessinerTachesDatees(evs){
   if (!tasks) return;
@@ -2334,7 +2341,7 @@ function dessinerTachesDatees(evs){
   const l = tasks.items.filter(t => t.status !== 'done').map(t => {
     const d = isos.indexOf((t.scheduled || t.due || '').slice(0, 10)), m0 = heureTache(t);
     if (d < 0 || d >= NC() || m0 == null || dayEvents(d).some(e => e.start <= m0 && m0 < e.end)) return null;   // dans un bloc : le bloc la représente
-    return {t, d, m0, m1: Math.min(24 * 60, m0 + DUREE_TACHE)};
+    return {t, d, m0, m1: Math.min(24 * 60, m0 + dureeTache(t))};
   }).filter(Boolean);
   for (let d = 0; d < NC(); d++){
     const jour = l.filter(r => r.d === d).sort((p, q) => p.m0 - q.m0);
@@ -2355,11 +2362,47 @@ function dessinerTachesDatees(evs){
     el.style.top = yOf(a) + 'px'; el.style.height = Math.max(18, hOf(a, b)) + 'px'; el.dataset.m0 = a; el.dataset.m1 = b; el.dataset.file = t.file;
     el.style.left = `calc(${colX(d)} + ${colW(1)} * ${dx.toFixed(4)})`; el.style.width = `calc(${colW(1)} * ${part.toFixed(4)})`;
     const ic = t.due && !t.scheduled ? '⏳' : '📌';
-    el.innerHTML = `<div class="eb"><b>${ic} ${esc(t.title)}</b><span>${fmtMin(m0)}${t.recurring ? ' · ↻' : ''}</span></div>`;
-    el.title = `${t.due && !t.scheduled ? 'Échéance' : 'Tâche prévue'} : ${t.title}\n${fmtMin(m0)}${t.recurring ? ' · ' + decrireRegle(t.recurrence, t.scheduled || t.due) : ''}\nClic : la retrouver dans la liste · double-clic : la modifier`;
-    el.addEventListener('pointerdown', (ev) => ev.stopPropagation());
-    el.addEventListener('click', (ev) => { ev.stopPropagation(); focusTaches([t.file]); });
+    el.innerHTML = `<div class="eb"><b>${ic} ${esc(t.title)}</b><span>${fmtMin(m0)}${m1 - m0 !== DUREE_TACHE ? ' – ' + fmtMin(m1) : ''}${t.recurring ? ' · ↻' : ''}</span></div>${BUREAU ? '<div class="rz2"></div>' : ''}`;
+    el.title = `${t.due && !t.scheduled ? 'Échéance' : 'Tâche prévue'} : ${t.title}\n${fmtMin(m0)}${t.recurring ? ' · ' + decrireRegle(t.recurrence, t.scheduled || t.due) : ''}\nClic : la voir dans la liste · double-clic : la modifier\nGlisser : la déplacer · bord du bas : changer sa durée`;
+    let glisse = false;
+    el.addEventListener('click', (ev) => { ev.stopPropagation(); if (glisse){ glisse = false; return; } focusTaches([t.file], false, true); });
     if (BUREAU) el.addEventListener('dblclick', (ev) => { ev.stopPropagation(); ouvrirTache(t); });
+    // déplacer (jour et heure, au pas de la grille) : une question confirme
+    el.addEventListener('pointerdown', (ev) => {
+      ev.stopPropagation();
+      if (!BUREAU || ev.button !== 0 || ev.target.closest('.rz2')) return;
+      const x0 = ev.clientX, y0 = ev.clientY, decal = posAgenda(evs, x0, y0).m - m0, dur = m1 - m0;
+      let leve = false, cible = null;
+      const move = (mv) => {
+        if (!leve){ if (Math.hypot(mv.clientX - x0, mv.clientY - y0) < 5) return; leve = true; el.classList.add('lifted'); document.body.classList.add('dragging-ev'); }
+        const p = posAgenda(evs, mv.clientX, mv.clientY), start = Math.max(0, Math.min(24 * 60 - dur, snap(p.m - decal)));
+        cible = {d: p.d, start}; ghost(evs, p.d, start, start + dur, 1, false, t.title);
+      };
+      const fin = async () => {
+        window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', fin);
+        el.classList.remove('lifted'); setTimeout(() => document.body.classList.remove('dragging-ev'), 0); clearGhost(evs);
+        if (!leve) return;
+        glisse = true; setTimeout(() => { glisse = false; }, 400);
+        if (!cible || (cible.d === d && cible.start === m0)) return;
+        await deplacerTacheDatee(t, cible.d, cible.start);
+      };
+      window.addEventListener('pointermove', move); window.addEventListener('pointerup', fin);
+    });
+    // changer la durée en tirant le bord du bas (écrite dans l'estimation de la tâche)
+    if (BUREAU) el.querySelector('.rz2').addEventListener('pointerdown', (ev) => {
+      ev.preventDefault(); ev.stopPropagation();
+      let finM = m1;
+      try { ev.target.setPointerCapture(ev.pointerId); } catch(_){}
+      const tip = document.createElement('div'); tip.className = 'tip'; evs.appendChild(tip);
+      const move = (mv) => { const p = posAgenda(evs, mv.clientX, mv.clientY); finM = Math.max(m0 + minBloc(), Math.min(24 * 60, snap(p.m)));
+        el.style.height = hOf(m0, finM) + 'px'; tip.style.left = p.px + 'px'; tip.style.top = mins2y(finM); tip.textContent = `jusqu'à ${fmtMin(finM)} (${dureeTexte(finM - m0)})`; };
+      const up = async () => { ev.target.removeEventListener('pointermove', move); ev.target.removeEventListener('pointerup', up); tip.remove();
+        glisse = true; setTimeout(() => { glisse = false; }, 400);
+        if (finM === m1) return;
+        await ecrire(() => cadence.fixerDuree(t.file, finM - m0, t.mtime));
+        toast(`⏱ « ${t.title} » : ${dureeTexte(finM - m0)}.`); };
+      ev.target.addEventListener('pointermove', move); ev.target.addEventListener('pointerup', up);
+    });
     evs.appendChild(el);
   });
 }
@@ -2763,15 +2806,15 @@ function prioN(p){
 }
 const prioColor = (p) => { const x = TN && (TN.priorites || []).find(q => q.valeur === sansGuillemets(p)); return x && x.couleur; };
 function renderGroup(g, items, container, rerender){
-    const isP = g.startsWith('p:'), isC = g.startsWith('c:'), isPlan = g.startsWith('@plan:'), pk = isPlan ? g.slice(6) : '', isEv = g.startsWith('@ev:'), isQ = g.startsWith('@q:');
+    const isP = g.startsWith('p:'), isC = g.startsWith('c:'), isPlan = g.startsWith('@plan:'), pk = isPlan ? g.slice(6) : '', isEv = g.startsWith('@ev:'), isQ = g.startsWith('@q:'), isF = g.startsWith('@f:');
     const mq = isQ ? motsRecherche(g.slice(3)) : null;
-    const gi = items.filter(t => isQ ? correspond(mq, [t.title, ...(t.tags || []), ...(t.projects || []), ...(t.contexts || [])]) : isEv ? liensRdv(g.slice(4)).taches.includes(t.file) : isPlan ? dayFiles(pk).includes(t.file) : isC ? (t.contexts||[]).includes(g.slice(2)) : isP ? (t.projects||[]).includes(g.slice(2)) : t.tags.includes(g)).sort((a,b) => (a.blocked-b.blocked) || ((prioN(a.priority)||9)-(prioN(b.priority)||9)) || a.title.localeCompare(b.title,'fr'));
+    const gi = items.filter(t => isF ? t.file === g.slice(3) : isQ ? correspond(mq, [t.title, ...(t.tags || []), ...(t.projects || []), ...(t.contexts || [])]) : isEv ? liensRdv(g.slice(4)).taches.includes(t.file) : isPlan ? dayFiles(pk).includes(t.file) : isC ? (t.contexts||[]).includes(g.slice(2)) : isP ? (t.projects||[]).includes(g.slice(2)) : t.tags.includes(g)).sort((a,b) => (a.blocked-b.blocked) || ((prioN(a.priority)||9)-(prioN(b.priority)||9)) || a.title.localeCompare(b.title,'fr'));
     if (!gi.length) return 0;
-    const cat = isPlan || isEv || isQ || g === A_TRIER ? 'routine' : isC ? 'courses' : (catOf(g) || 'routine');
+    const cat = isF || isPlan || isEv || isQ || g === A_TRIER ? 'routine' : isC ? 'courses' : (catOf(g) || 'routine');
     const box = document.createElement('div'); box.className = 'group';
     box.style.setProperty('--fg', `var(--${cat}-fg)`); box.style.setProperty('--bg', `var(--${cat}-bg)`);
-    const icG = isEv || isPlan || isQ ? '' : g === A_TRIER ? 'inbox' : isC ? 'map-pin' : isP ? iconeProj(g.slice(2)) : iconeTag(g);
-    box.innerHTML = `<h3><span class="gh">${icG ? svgIcone(icG, 14) : ''}${esc(isQ ? '☐ Tâches' : isEv ? '☐ Tâches rattachées' : g === A_TRIER ? 'À trier' : isPlan ? '📌 Prévu ' + keyLabel(pk) : isC ? g.slice(2) : isP ? g.slice(2) : sansEmoji(tagsObj()[g] || g))}</span><span>${gi.filter(t=>!t.blocked).length} prêtes</span></h3>`;
+    const icG = isF || isEv || isPlan || isQ ? '' : g === A_TRIER ? 'inbox' : isC ? 'map-pin' : isP ? iconeProj(g.slice(2)) : iconeTag(g);
+    box.innerHTML = `<h3><span class="gh">${icG ? svgIcone(icG, 14) : ''}${esc(isF ? '☐ Tâche' : isQ ? '☐ Tâches' : isEv ? '☐ Tâches rattachées' : g === A_TRIER ? 'À trier' : isPlan ? '📌 Prévu ' + keyLabel(pk) : isC ? g.slice(2) : isP ? g.slice(2) : sansEmoji(tagsObj()[g] || g))}</span><span>${gi.filter(t=>!t.blocked).length} prêtes</span></h3>`;
     // sous-tâches rangées sous leur parente quand elle est dans le même groupe
     const parentDans = (t) => (t.projects || []).find(p => p !== t.file && gi.some(x => x.file === p));
     const ordre = [], vusO = new Set();
@@ -3131,6 +3174,16 @@ function notifierIncoherences(){
   const inc = incoherences(), files = Object.keys(inc); if (!files.length) return;
   toast(`⚠ ${files.length} tâche${files.length > 1 ? 's' : ''} à revoir (dates incohérentes ou tâche qui devrait se répéter).`, 'Voir', () => focusTaches(files));
 }
+const dureeTexte = (n) => n < 60 ? `${n} min` : `${Math.floor(n / 60)} h${n % 60 ? String(n % 60).padStart(2, '0') : ''}`;
+// Mini-bloc glissé sur l'agenda : nouvelle date prévue (ou nouvelle échéance), après confirmation
+async function deplacerTacheDatee(t, d, m){
+  const valeur = `${isoOf(weekDays[d])}T${hhmm(m)}`, ech = !!(t.due && !t.scheduled);
+  if (t.recurring && !ech) return deplacerRecurrente(t, valeur);   // pose déjà la question (toute la série suit)
+  const quand = `${weekDays[d].toLocaleDateString('fr-FR', {weekday: 'long', day: 'numeric', month: 'long'})} à ${fmtMin(m)}`;
+  if (!confirm(ech ? `Déplacer l'échéance de « ${t.title} » au ${quand} ?` : `Déplacer « ${t.title} » au ${quand} ?`)) return;
+  await ecrire(() => ech ? cadence.fixerEcheance(t.file, valeur, t.mtime) : cadence.planifier(t.file, valeur, t.mtime));
+  toast(`${ech ? '⏳' : '📌'} « ${t.title} » : ${quand}.`);
+}
 async function deposer(file, d, m, evId){
   if (!BUREAU){ if (evId) planTask(file, evId); return; }
   const t = tasks && tasks.items.find(x => x.file === file); if (!t) return;
@@ -3339,13 +3392,26 @@ function clignoter(els, cls = 'focus'){
   els.forEach(el => { el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls); clearTimeout(el._tc); el._tc = setTimeout(() => el.classList.remove(cls), TEMPO.clignote); });
 }
 // Tâches du panneau (parente, sous-tâches, tâche attendue…) ; si un filtre les cache, on revient à « Toutes »
-function focusTaches(files, discret){
+function focusTaches(files, discret, apercu){
   if (ongletNotes) basculer(false);
+  retirerFantome();
   const trouve = () => [...document.querySelectorAll('#taskList .task')].filter(a => files.includes(a.dataset.file));
   let els = trouve();
   if (els.length < files.length && filter && !filter.startsWith('@q:')){ filter = ''; renderTasks(); els = trouve(); }
+  if (!els.length && apercu && files.length === 1) return montrerFantome(files[0]);
   if (!els.length){ if (!discret) toast('Cette tâche est masquée par les filtres du panneau (placées, datées…).'); return; }
   clignoter(els);
+}
+// Aperçu « fantôme » en haut du panneau d'une tâche masquée par les filtres ; disparaît au clic ailleurs
+function retirerFantome(){ document.querySelectorAll('#taskList .fantome').forEach(x => x.remove()); document.removeEventListener('pointerdown', retirerFantome.ailleurs, true); }
+function montrerFantome(file){
+  if (!tasks || !tasks.items.some(t => t.file === file)) return;
+  const list = $('#taskList'), box = document.createElement('div'); box.className = 'fantome';
+  box.innerHTML = '<div class="fantome-t">👁 Aperçu · masquée par les filtres du panneau</div>';
+  renderGroup('@f:' + file, tasks.items, box, renderTasks);
+  list.prepend(box); list.scrollTop = 0; box.scrollIntoView({block: 'nearest'});
+  retirerFantome.ailleurs = (ev) => { if (!box.contains(ev.target)) retirerFantome(); };
+  setTimeout(() => document.addEventListener('pointerdown', retirerFantome.ailleurs, true), 0);
 }
 // Bloc de l'agenda où la tâche est prévue (ou en-tête du jour, ou rendez-vous auquel elle est rattachée)
 function focusBlocTache(t, discret){

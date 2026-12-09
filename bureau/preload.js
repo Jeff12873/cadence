@@ -15,6 +15,8 @@ contextBridge.exposeInMainWorld('cadence', {
   remplacerLigne: (nom, index, lien, mtime) => ipcRenderer.invoke('remplacer-ligne', nom, index, lien, mtime),
   planifier: (nom, valeur, mtime) => ipcRenderer.invoke('planifier', nom, valeur, mtime),
   planifierRecurrente: (nom, valeur, regle, mtime) => ipcRenderer.invoke('planifier-recurrente', nom, valeur, regle, mtime),
+  fixerEcheance: (nom, valeur, mtime) => ipcRenderer.invoke('fixer-echeance', nom, valeur, mtime),
+  fixerDuree: (nom, minutes, mtime) => ipcRenderer.invoke('fixer-duree', nom, minutes, mtime),
   validerOccurrence: (nom, jours, prochaine, mtime, sautes) => ipcRenderer.invoke('valider-occurrence', nom, jours, prochaine, mtime, sautes),
   annulerOccurrence: (nom, jours, ancien, sautes) => ipcRenderer.invoke('annuler-occurrence', nom, jours, ancien, sautes),
   creerTache: (tache) => ipcRenderer.invoke('creer-tache', tache),
