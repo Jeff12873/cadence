@@ -44,14 +44,26 @@ function lireConfig(coffre) {
   return null;
 }
 
-let etat = { etat: 'inconnu', detail: '' }, ecouteur = () => {}, repriseJusqua = 0, horsLigneAccepte = false, enCours = null, dernier = 0, cfg = null, cfgLu = 0, cfgCoffre = null;
+// etat : état brut ; phase + texte : ce qu'on affiche ; bloquant : l'interface attend (voile) et les écritures aussi.
+// Le blocage s'arrête de lui-même : 2 min au plus de synchro, 15 s hors ligne (une fois, jusqu'au retour à « à jour »).
+let etat = { etat: 'inconnu', detail: '', phase: 'contact', texte: 'Contact de Syncthing…', bloquant: true };
+let ecouteur = () => {}, repriseJusqua = 0, horsLigneAccepte = false, horsLigneDepuis = 0, attenteDepuis = 0, enCours = null, dernier = 0, cfg = null, cfgLu = 0, cfgCoffre = null;
 const surChangement = (fn) => { ecouteur = fn; };
 const lireEtat = () => etat;
 const apresVeille = () => { repriseJusqua = Date.now() + 15000; };
-function poser(e, detail = '') {
+const TEXTES = { contact: 'Contact de Syncthing…', connexion: 'Connexion au serveur (NAS)…', reprise: 'Reprise après la veille…',
+  synchro: 'Synchronisation…', horsligne: 'Hors ligne : aucun appareil relié', arrete: 'Syncthing ne répond pas', ajour: 'À jour', absent: '' };
+function poser(e, detail = '', phase = e, n = 0) {
+  const maintenant = Date.now();
   if (e === 'ajour') horsLigneAccepte = false;
-  const change = e !== etat.etat || detail !== etat.detail;
-  etat = { etat: e, detail };
+  if (e === 'horsligne') { if (!horsLigneDepuis) horsLigneDepuis = maintenant; if (maintenant - horsLigneDepuis >= 15000) horsLigneAccepte = true; } else horsLigneDepuis = 0;
+  if (e === 'attente') { if (!attenteDepuis) attenteDepuis = maintenant; } else attenteDepuis = 0;
+  const bloquant = (e === 'attente' && maintenant - attenteDepuis < 120000) || (e === 'horsligne' && !horsLigneAccepte);
+  if (e === 'horsligne' && bloquant) phase = 'connexion';
+  const texte = phase === 'recuperation' ? `Récupération de ${n} fichier${n > 1 ? 's' : ''}…` : (TEXTES[phase] || '');
+  const nouveau = { etat: e, detail, phase, texte, bloquant };
+  const change = ['etat', 'detail', 'phase', 'texte', 'bloquant'].some(k => nouveau[k] !== etat[k]);
+  etat = nouveau;
   if (change) ecouteur(etat);
   return etat;
 }
@@ -73,9 +85,10 @@ async function mesurer(coffre) {
   if (!autres.length) return poser('ajour');
   const relies = autres.filter(id => { const x = (liens.connections || {})[id]; return x && x.connected && (!x.startedAt || maintenant - Date.parse(x.startedAt) > 5000); });
   if (!relies.length) return poser('horsligne', 'aucun appareil relié (NAS éteint ou hors de chez toi ?)');
-  if (maintenant < repriseJusqua) return poser('attente', 'reprise après la veille');
+  if (maintenant < repriseJusqua) return poser('attente', 'reprise après la veille', 'reprise');
   const n = +db.needTotalItems || 0;
-  if (n > 0 || /^sync/.test(db.state || '')) return poser('attente', n ? `${n} fichier${n > 1 ? 's' : ''} à recevoir` : 'synchronisation en cours');
+  if (n > 0) return poser('attente', `${n} fichier${n > 1 ? 's' : ''} à recevoir`, 'recuperation', n);
+  if (/^sync/.test(db.state || '')) return poser('attente', 'synchronisation en cours', 'synchro');
   return poser('ajour');
 }
 // Une seule mesure à la fois, et pas plus d'une par seconde
@@ -87,17 +100,10 @@ function verifier(coffre) {
 }
 
 const pause = (ms) => new Promise(r => setTimeout(r, ms));
-// Attend que le coffre soit à jour : au plus 2 min s'il reste des fichiers à recevoir ; hors ligne, 15 s une seule fois
-// (ensuite on travaille hors ligne sans attendre, jusqu'au retour à « à jour »).
+// Attend que le coffre soit à jour (mêmes règles que le voile de l'interface : voir « bloquant »)
 async function attendre(coffre) {
-  const debut = Date.now();
   await verifier(coffre);
-  while (etat.etat === 'attente' || (etat.etat === 'horsligne' && !horsLigneAccepte)) {
-    const max = etat.etat === 'horsligne' ? 15000 : 120000;
-    if (Date.now() - debut > max) { if (etat.etat === 'horsligne') horsLigneAccepte = true; break; }
-    await pause(1000);
-    await verifier(coffre);
-  }
+  while (etat.bloquant) { await pause(1000); await verifier(coffre); }
 }
 
 module.exports = { setFetch, lireConfig, verifier, attendre, lireEtat, surChangement, apresVeille };

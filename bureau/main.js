@@ -1089,7 +1089,7 @@ app.setName('Cadence');
 app.whenReady().then(() => {
   chargerConfig();
   activerVerifCertificat();
-  setInterval(() => syncthing.verifier(config.coffre), 5000); syncthing.verifier(config.coffre);
+  setInterval(() => syncthing.verifier(config.coffre), 2000); syncthing.verifier(config.coffre);
   powerMonitor.on('resume', () => { syncthing.apresVeille(); syncthing.verifier(config.coffre); });
   // premier ordinateur mis à jour : il note dans le coffre le fichier de la semaine qu'il utilise
   if (config.coffre && !donneesPartagees() && fs.existsSync(path.join(config.coffre, config.donnees || 'Cadence.json'))) noterDonneesPartagees(config.donnees || 'Cadence.json');
