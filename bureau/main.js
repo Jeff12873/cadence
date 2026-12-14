@@ -6,13 +6,24 @@
 // Rien de personnel n'est stocké dans l'application : le chemin du coffre vit dans le dossier
 // de configuration de l'utilisateur, la semaine type dans un fichier du coffre.
 
-const { app, BrowserWindow, protocol, net, ipcMain, dialog, shell, clipboard, safeStorage, session } = require('electron');
+const { app, BrowserWindow, protocol, net, ipcMain, dialog, shell, clipboard, safeStorage, session, powerMonitor } = require('electron');
 const path = require('node:path');
 const fs = require('node:fs');
 const fsp = require('node:fs/promises');
 const { pathToFileURL } = require('node:url');
 const caldav = require('./caldav');
 const fusion = require('./fusion');
+const syncthing = require('./syncthing');
+syncthing.setFetch((...a) => net.fetch(...a));
+// Toute écriture dans le coffre attend d'abord que Syncthing soit à jour (voir syncthing.js) :
+// on n'écrit jamais sur une version périmée, ce qui évite les copies « sync-conflict ».
+const ECRITURES = new Set(['regler-donnees', 'ecrire-donnees', 'cocher', 'planifier', 'fixer-echeance', 'fixer-duree', 'planifier-recurrente',
+  'remplacer-ligne', 'modifier-tache', 'ajouter-bloquant', 'ajouter-parent', 'terminer', 'valider-occurrence', 'annuler-occurrence', 'rouvrir',
+  'creer-tache', 'ecrire-section', 'lier-note', 'ecrire-note', 'renommer-note', 'supprimer-tache', 'renommer-tache', 'google-retirer']);
+{
+  const enregistrer = ipcMain.handle.bind(ipcMain);
+  ipcMain.handle = (canal, fn) => enregistrer(canal, ECRITURES.has(canal) ? async (...a) => { await syncthing.attendre(config.coffre); return fn(...a); } : fn);
+}
 caldav.setFetch((...a) => net.fetch(...a));
 
 const RACINE = path.join(__dirname, '..');
@@ -257,6 +268,7 @@ async function absorberConflits() {
   if (conflitsRefuses || enFusion || !config.coffre) return;
   enFusion = true;
   try {
+    await syncthing.attendre(config.coffre);
     const tout = await chercherConflits(), programme = tout.programme;
     // Seules les copies récentes sont fusionnées ; les plus anciennes ramèneraient des blocs périmés : elles sont seulement rangées.
     const dateCopie = (c) => { const m = path.basename(c).match(/sync-conflict-(\d{4})(\d\d)(\d\d)-(\d\d)(\d\d)(\d\d)-/); return m ? new Date(+m[1], m[2] - 1, +m[3], +m[4], +m[5], +m[6]).getTime() : 0; };
@@ -1068,10 +1080,17 @@ function capturer(fenetre, sortie) {
   }, 3000));
 }
 
+ipcMain.handle('synchro-etat', () => syncthing.lireEtat());
+syncthing.surChangement((e) => {
+  BrowserWindow.getAllWindows().forEach(f => f.webContents.send('synchro-etat', e));
+  if (e.etat === 'ajour') { prevenir('taches-changees'); prevenir('donnees-changees'); }   // relire ce qui vient d'arriver
+});
 app.setName('Cadence');
 app.whenReady().then(() => {
   chargerConfig();
   activerVerifCertificat();
+  setInterval(() => syncthing.verifier(config.coffre), 5000); syncthing.verifier(config.coffre);
+  powerMonitor.on('resume', () => { syncthing.apresVeille(); syncthing.verifier(config.coffre); });
   // premier ordinateur mis à jour : il note dans le coffre le fichier de la semaine qu'il utilise
   if (config.coffre && !donneesPartagees() && fs.existsSync(path.join(config.coffre, config.donnees || 'Cadence.json'))) noterDonneesPartagees(config.donnees || 'Cadence.json');
   servirFichiers();

@@ -59,5 +59,7 @@ contextBridge.exposeInMainWorld('cadence', {
   ouvrirLien: (url) => ipcRenderer.invoke('ouvrir-lien', url),
   surChangementTaches: (fn) => ipcRenderer.on('taches-changees', () => fn()),
   surChangementDonnees: (fn) => ipcRenderer.on('donnees-changees', () => fn()),
+  synchroEtat: () => ipcRenderer.invoke('synchro-etat'),
+  surSynchro: (fn) => ipcRenderer.on('synchro-etat', (e, x) => fn(x)),
   surConflitsFusionnes: (fn) => ipcRenderer.on('conflits-fusionnes', (e, n, v) => fn(n, v)),
 });

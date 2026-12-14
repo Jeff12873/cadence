@@ -493,6 +493,9 @@ body.retro .ev .gsync.on{box-shadow:2px 2px 0 var(--pxs);border:1.5px solid var(
 .ext.tachebloc{z-index:9;cursor:grab}
 .ext.tachebloc.lifted{opacity:.45}
 .ext.tachebloc .eb{height:100%;box-sizing:border-box;overflow:hidden}
+#synchroBandeau{position:fixed;top:8px;left:50%;transform:translateX(-50%);z-index:10000;max-width:min(720px,92vw);padding:6px 14px;border-radius:8px;font-size:12.5px;font-weight:600;box-shadow:0 3px 12px rgba(0,0,0,.25);background:#FFF4D6;color:#6B4E00;border:1px solid #E8C35A;pointer-events:none}
+#synchroBandeau.horsligne,#synchroBandeau.arrete{background:#FDE7E7;color:#8A1F1F;border-color:#E39A9A}
+#synchroBandeau.hidden{display:none}
 .fantome{opacity:.75;border:2px dashed var(--accent);border-radius:8px;padding:4px;margin:4px 0 10px;animation:fantome .25s ease-out}
 .fantome-t{font-size:11.5px;font-weight:700;color:var(--muted);padding:2px 4px 4px}
 @keyframes fantome{from{opacity:0;transform:translateX(12px)}to{opacity:.75;transform:none}}
@@ -1355,7 +1358,7 @@ const AIDE = [
   <li>En haut du panneau des tâches, Cadence propose chaque jour <b>un petit message</b> à la personne à qui tu n'as pas écrit depuis le plus longtemps : chacun son tour.</li>
   <li><b>✓ C'est fait</b> note la date ; <b>Un autre</b> propose quelqu'un d'autre pour aujourd'hui.</li>
   <li>Au-delà de 3 semaines, la personne passe en orange.</li></ol>`},
- {t: '10. Plusieurs ordinateurs', h: `<p>Ta semaine (Cadence.json) peut être partagée par plusieurs ordinateurs grâce à la synchronisation du coffre (Syncthing…). Avant d'enregistrer, Cadence regarde si l'autre ordinateur a changé la semaine entre-temps : il <b>fusionne</b> les deux au lieu d'écraser. Il n'écrit rien quand rien n'a changé.</p><p>Si la synchronisation a quand même créé des <b>copies en conflit</b> (« Cadence.sync-conflict-… »), Cadence propose de les fusionner : ce qui manque est ajouté (blocs, XP, reports…). Un élément supprimé d'un seul côté peut réapparaître. Les copies de plus de 3 jours sont seulement rangées. L'ancienne version et les copies vont dans le dossier « sauvegardes » de Cadence sur l'ordinateur, rien n'est effacé. Les copies en conflit de la note du programme du jour sont rangées de la même façon, si elles ne diffèrent que par la partie écrite par Cadence.</p>`},
+ {t: '10. Plusieurs ordinateurs', h: `<p>Ta semaine (Cadence.json) peut être partagée par plusieurs ordinateurs grâce à la synchronisation du coffre (Syncthing…). Avant d'enregistrer, Cadence regarde si l'autre ordinateur a changé la semaine entre-temps : il <b>fusionne</b> les deux au lieu d'écraser. Il n'écrit rien quand rien n'a changé.</p><p><b>Syncthing :</b> si le coffre est synchronisé par Syncthing, Cadence lit son état sur l'ordinateur. Tant que des changements arrivent d'un autre appareil (au démarrage, après la veille), un bandeau ⏳ s'affiche et Cadence <b>attend la fin de la synchro avant d'écrire</b> (2 min au plus). C'est ce qui évite d'écrire sur une version périmée. Si aucun appareil n'est relié (NAS éteint, hors de chez toi), un bandeau 📴 te prévient : Cadence attend 15 s une fois, puis tu travailles normalement.</p><p>Si la synchronisation a quand même créé des <b>copies en conflit</b> (« Cadence.sync-conflict-… »), Cadence propose de les fusionner : ce qui manque est ajouté (blocs, XP, reports…). Un élément supprimé d'un seul côté peut réapparaître. Les copies de plus de 3 jours sont seulement rangées. L'ancienne version et les copies vont dans le dossier « sauvegardes » de Cadence sur l'ordinateur, rien n'est effacé. Les copies en conflit de la note du programme du jour sont rangées de la même façon, si elles ne diffèrent que par la partie écrite par Cadence.</p>`},
  {t: 'Astuces et raccourcis', h: `<ul><li><b>F1</b> : ouvrir ce guide. <b>Échap</b> : fermer une fenêtre.</li>
   <li>Déposer une tâche sur un bloc d'une autre catégorie : Cadence demande confirmation.</li>
   <li><b>Ctrl+S</b> dans une note : enregistrer tout de suite.</li>
@@ -4140,6 +4143,15 @@ async function demarrer(){
   });
   cadence.surChangementTaches(chargerTaches);
   cadence.surChangementDonnees(async () => { await chargerDonnees(); render(); });
+  // Bandeau Syncthing : visible seulement quand le coffre n'est pas à jour
+  const majSynchro = (x) => {
+    let b = $('#synchroBandeau'); if (!b){ b = document.createElement('div'); b.id = 'synchroBandeau'; document.body.appendChild(b); }
+    const txt = {attente: `⏳ Synchro en cours (${x.detail}) : Cadence attend qu'elle finisse pour enregistrer tes changements.`,
+      horsligne: `📴 Syncthing : ${x.detail}. Tes changements partiront au retour de la connexion ; attention aux conflits si tu modifies aussi ailleurs.`,
+      arrete: '⚠ Syncthing ne répond pas sur cet ordinateur : la synchro du coffre est peut-être arrêtée.'}[x && x.etat];
+    b.textContent = txt || ''; b.className = txt ? x.etat : 'hidden';
+  };
+  cadence.surSynchro(majSynchro); cadence.synchroEtat().then(majSynchro).catch(() => {});
   cadence.surConflitsFusionnes((n, v) => toast(`🔀 ${n ? `${n} version${n > 1 ? 's' : ''} en conflit fusionnée${n > 1 ? 's' : ''} dans ta semaine` : 'Rien à fusionner'}${v ? ` · ${v} ancienne${v > 1 ? 's' : ''} copie${v > 1 ? 's' : ''} rangée${v > 1 ? 's' : ''}` : ''}.`));
 }
 if (!BUREAU && ensureIds()) save();
