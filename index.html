@@ -375,6 +375,14 @@ svg.lu{flex:none;display:block}
 .eq-bar em{position:absolute;right:8px;top:0;font-style:normal;font-size:10px;font-weight:700;line-height:14px;color:var(--bilan-fg)}
 .eq-msg{grid-column:1 / -1;color:var(--ink)}
 .equilibre.ok .eq-msg{color:var(--muted)}
+.eq-vol{display:block;border:0;background:none;padding:0 0 2px;font:inherit;font-size:11.5px;color:var(--muted);cursor:pointer;text-align:left}
+.eq-vol:hover{color:var(--ink);text-decoration:underline}
+.vol{display:grid;gap:6px;margin:6px 0}
+.vol-l{display:grid;grid-template-columns:130px 1fr;gap:2px 10px;align-items:center;font-size:12.5px}
+.vol-n{grid-row:span 2}
+.vol-b{display:block;height:12px;border-radius:3px;background:repeating-linear-gradient(135deg,color-mix(in srgb,var(--fg) 30%,transparent) 0 5px,transparent 5px 8px);overflow:hidden}
+.vol-b i{display:block;height:100%;background:var(--fg)}
+.vol-h{color:var(--muted);font-size:11.5px}
 .equilibre.peu{border-color:#E8890C}
 .eq-msg button{border:1px solid var(--line);background:var(--paper);color:inherit;font:inherit;font-size:11.5px;border-radius:999px;padding:1px 8px;cursor:pointer;margin-left:2px}
 .eq-msg button:hover{border-color:var(--accent)}
@@ -386,7 +394,27 @@ svg.lu{flex:none;display:block}
 .ent small{color:var(--muted)}
 .ent .ent-b{display:flex;gap:6px}
 .ent .btn{padding:3px 9px;font-size:12px}
+.ev.libre .block{opacity:.6;background-image:repeating-linear-gradient(135deg,transparent 0 7px,rgba(127,127,127,.13) 7px 9px)!important}
 .ent .ent-r{flex-basis:100%;font-size:12px;color:#B45309}
+#entourage .ent:not(.vide){cursor:pointer}
+#dlgOrbite{max-width:560px;padding:18px 24px}
+.orb-aide{color:var(--muted);font-size:12.5px;margin:0 0 6px}
+svg.orbite{width:100%;max-width:470px;display:block;margin:0 auto}
+.orb-ref{fill:none;stroke:var(--line);stroke-width:1}
+.orb-ref.rouge{stroke:#E39A9A;stroke-dasharray:5 4}
+.orb-txt{font-size:10.5px;fill:var(--muted)}
+.orb-txt.rouge{fill:#D9363E}
+.orb-chemin{fill:none;stroke:var(--muted);stroke-opacity:.18;stroke-width:1}
+.orb-soleil{fill:#F5B700;stroke:#FFE08A;stroke-width:6;stroke-opacity:.55}
+.orb-toi{font-size:12px;font-weight:700;fill:#5A3E00}
+.orb-pl{cursor:pointer}
+.orb-pl circle{stroke:var(--card);stroke-width:2}
+.orb-pl text{font-size:11.5px;fill:var(--ink);paint-order:stroke;stroke:var(--card);stroke-width:3px}
+.orb-pl.tard text{fill:#D9363E;font-weight:700}
+.orb-pl:hover circle{stroke:var(--ink)}
+.orb-liste{list-style:none;padding:0;margin:8px 0 0;display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12.5px}
+.orb-liste span{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:5px}
+.orb-liste small{color:var(--muted)}
 .ent .ent-r button{border:1px solid #E8890C;background:transparent;color:inherit;border-radius:999px;font:inherit;padding:0 7px;cursor:pointer}
 .ent.vide span,.ent.ok span{color:var(--muted);font-size:12.5px}
 .task.repoussee{border-left-style:dashed}
@@ -1033,9 +1061,29 @@ function renderEquilibre(){
   box.className = 'equilibre ' + etat;
   box.innerHTML = `<div class="eq-cadran" title="Part de plaisir dans le temps prévu · zone du milieu : entre ${Math.round(CIBLE_PLAISIR * 100)} et ${Math.round((1 - CIBLE_PLAISIR) * 100)} %">${compteur(part)}</div>
     <div class="eq-l"><b>Équilibre · ${Math.round(part * 100)} % plaisir</b><span class="eq-n">Plaisir ${fmtH(P)} · Obligation ${fmtH(O)}</span></div>
-    <div class="eq-msg">${esc(msg)}${po ? ` <button type="button" class="eq-po">→ ${esc(po.title)}</button>` : ''}${sansPlaisir.length ? ` <span class="eq-j">Jours sans plaisir : ${sansPlaisir.map(d => `<button type="button" data-d="${d}">${DAYS[d].slice(0, 3)}</button>`).join('')}</span>` : ''}</div>`;
+    <div class="eq-msg">${volumeBlocs()}${esc(msg)}${po ? ` <button type="button" class="eq-po">→ ${esc(po.title)}</button>` : ''}${sansPlaisir.length ? ` <span class="eq-j">Jours sans plaisir : ${sansPlaisir.map(d => `<button type="button" data-d="${d}">${DAYS[d].slice(0, 3)}</button>`).join('')}</span>` : ''}</div>`;
   if (po) box.querySelector('.eq-po').onclick = () => ouvrirTache(po);
+  const vol = box.querySelector('.eq-vol'); if (vol) vol.onclick = ouvrirVolume;
   box.querySelectorAll('.eq-j button').forEach(b => b.onclick = () => ajouterPlaisir(+b.dataset.d));
+}
+// Volume de blocs de la semaine : temps prévu, dont temps avec des tâches ; clic = détail par liste
+function volumeBlocs(){
+  if (!BUREAU || !tasks) return '';
+  let tot = 0, plein = 0; state.events.forEach(e => { const m = e.end - e.start; tot += m; if (dayFiles(e.id).length) plein += m; });
+  return tot ? `<button type="button" class="eq-vol" title="Volume de blocs : détail par liste">▦ ${fmtH(tot)} de blocs · ${fmtH(plein)} avec tâches</button> ` : '';
+}
+function ouvrirVolume(){
+  const par = {}; state.events.forEach(e => { const k = e.cat, m = e.end - e.start, x = par[k] = par[k] || {n: 0, tot: 0, plein: 0, libres: 0};
+    x.n++; x.tot += m; if (dayFiles(e.id).length) x.plein += m; else if (e.auto) x.libres++; });
+  const l = Object.entries(par).sort((a, b) => b[1].tot - a[1].tot), max = Math.max(...l.map(x => x[1].tot), 1);
+  let d = $('#dlgVolume'); if (!d){ d = document.createElement('dialog'); d.id = 'dlgVolume'; document.body.appendChild(d); }
+  d.innerHTML = `<h3>▦ Volume de blocs · semaine affichée</h3>
+    <p class="orb-aide">Barre pleine : temps avec des tâches ; hachurée : temps réservé sans tâche (blocs vidés ou blocs de routine).</p>
+    <div class="vol">${l.map(([c, x]) => `<div class="vol-l"><span class="vol-n">${esc(CATS[c] || c)}</span>
+      <span class="vol-b" style="width:${(x.tot / max * 100).toFixed(1)}%;--fg:var(--${c}-fg)"><i style="width:${(x.plein / x.tot * 100).toFixed(1)}%"></i></span>
+      <span class="vol-h">${fmtH(x.tot)}${x.plein ? ` · ${fmtH(x.plein)} avec tâches` : ''}${x.libres ? ` · ${x.libres} libre${x.libres > 1 ? 's' : ''}` : ''}</span></div>`).join('')}</div>
+    <div class="actions"><button type="button" class="btn on">Fermer</button></div>`;
+  d.querySelector('.actions button').onclick = () => d.close(); d.showModal();
 }
 // Compteur de vitesse en 3 zones : obligations / équilibre / plaisir ; l'aiguille montre la part de plaisir
 function compteur(part){
@@ -1363,6 +1411,8 @@ const AIDE = [
   <p>Les blocs dont le tag est un travail dehors (réglable) sont entourés selon la météo de leur créneau : <b>OK dehors</b>, <b>limite</b> ou <b>pas dehors</b>.</p>`},
  {t: '8. Équilibre de la semaine', h: `<p>Chaque tag et projet a une <b>nature</b> : plaisir, obligation ou neutre (réglable dans le gestionnaire, colonne « Nature »).</p>
   <ol><li>Le <b>compteur</b> en haut du panneau de droite compare le temps prévu des deux. Son cadran a 3 zones : trop d'obligations, équilibre (entre un tiers et deux tiers de plaisir), trop de plaisir ; l'aiguille montre où tu en es.</li>
+  <li>Un bloc vidé de ses tâches <b>reste en place</b>, hachuré et marqué « libre » : il compte toujours dans l'équilibre. Supprime-le à la main si tu n'en veux plus.</li>
+  <li>Sous le compteur, <b>▦ volume de blocs</b> : le temps réservé dans la semaine et la part qui a des tâches ; clic : le détail par liste.</li>
   <li>Un jour sans aucun moment plaisir porte une pastille <b>＋ plaisir</b> : un clic place un créneau d'une heure dans le premier trou libre de l'après-midi.</li>
   <li>Si le plaisir prend beaucoup de place, la jauge propose la plus petite obligation disponible.</li>
   <li><b>Semaines types</b> : le bouton <b>▤</b> à côté de « Semaine du… » montre la semaine type suivie et ouvre le menu. Tu peux en créer plusieurs, nommées (« Semaine chargée », « Vacances »…), chacune avec sa part de plaisir affichée ; ★ marque celle par défaut, appliquée aux semaines pas encore réglées. Clique sur un nom pour l'appliquer à la semaine affichée.</li>
@@ -1372,7 +1422,8 @@ const AIDE = [
  {t: '9. Entourage', h: `<ol><li>Ajoute les personnes dans <b>⚙️ Réglages → Tags, projets et lieux → 💬 Entourage</b>, avec la date du dernier message si tu la connais.</li>
   <li>En haut du panneau des tâches, Cadence propose chaque jour <b>un petit message</b> à la personne à qui tu n'as pas écrit depuis le plus longtemps : chacun son tour.</li>
   <li><b>✓ C'est fait</b> note la date ; <b>Un autre</b> propose quelqu'un d'autre pour aujourd'hui.</li>
-  <li>Au-delà de 3 semaines, la personne passe en orange.</li></ol>`},
+  <li>Au-delà de 3 semaines, la personne passe en orange.</li>
+  <li><b>Clic sur l'encart</b> : ton entourage en <b>système solaire</b>. Tu es le soleil ; chaque personne tourne en orbite, d'autant plus loin que ton dernier message est ancien (le cercle rouge marque 3 semaines), et sa taille grandit avec le nombre de messages notés. Survol : le détail et l'animation s'arrête ; clic sur une planète : noter un message aujourd'hui.</li></ol>`},
  {t: '10. Plusieurs ordinateurs', h: `<p>Ta semaine (Cadence.json) peut être partagée par plusieurs ordinateurs grâce à la synchronisation du coffre (Syncthing…). Avant d'enregistrer, Cadence regarde si l'autre ordinateur a changé la semaine entre-temps : il <b>fusionne</b> les deux au lieu d'écraser. Il n'écrit rien quand rien n'a changé.</p><p><b>Syncthing :</b> si le coffre est synchronisé par Syncthing, Cadence lit son état sur l'ordinateur. Tant que des changements arrivent d'un autre appareil (au démarrage, après la veille), un <b>voile</b> couvre Cadence avec l'icône Syncthing et l'étape en cours (contact de Syncthing, connexion au serveur, récupération de fichiers, synchronisation) : <b>aucune manipulation n'est possible</b> avant la fin, pour ne jamais travailler sur une version périmée. Le voile se retire seul : dès que tout est à jour, après 2 min au plus, ou après 15 s si aucun appareil n'est relié (NAS éteint, hors de chez toi). Ensuite, une petite pastille en bas à gauche montre l'état (« À jour ✓ », hors ligne, Syncthing arrêté).</p><p>Si la synchronisation a quand même créé des <b>copies en conflit</b> (« Cadence.sync-conflict-… »), Cadence propose de les fusionner : ce qui manque est ajouté (blocs, XP, reports…). Un élément supprimé d'un seul côté peut réapparaître. Les copies de plus de 3 jours sont seulement rangées. L'ancienne version et les copies vont dans le dossier « sauvegardes » de Cadence sur l'ordinateur, rien n'est effacé. Les copies en conflit de la note du programme du jour sont rangées de la même façon, si elles ne diffèrent que par la partie écrite par Cadence.</p>`},
  {t: 'Astuces et raccourcis', h: `<ul><li><b>F1</b> : ouvrir ce guide. <b>Échap</b> : fermer une fenêtre.</li>
   <li>Déposer une tâche sur un bloc d'une autre catégorie : Cadence demande confirmation.</li>
@@ -1709,7 +1760,8 @@ function evElement(grp){
   const b = document.createElement('div'); b.className = 'block ' + e.cat;
   b.style.setProperty('--bg', `var(--${e.cat}-bg)`); b.style.setProperty('--fg', `var(--${e.cat}-fg)`); b.style.background = 'var(--bg)';
   el.style.setProperty('--fg', `var(--${e.cat}-fg)`);
-  b.innerHTML = `<div class="t">${esc(sansEmoji(e.title))}</div><div class="s">${fmtMin(e.start)} – ${fmtMin(e.end)}${e.sub ? ' · ' + esc(e.sub) : ''}</div>`;
+  if (blocLibre(grp)) el.classList.add('libre');
+  b.innerHTML = `<div class="t">${esc(sansEmoji(e.title))}</div><div class="s">${fmtMin(e.start)} – ${fmtMin(e.end)}${e.sub ? ' · ' + esc(e.sub) : ''}${el.classList.contains('libre') ? ' · libre' : ''}</div>`;
   b.title = `${e.title} · ${fmtMin(e.start)} – ${fmtMin(e.end)}\nDouble-clic : modifier · bas du bloc : étirer · glisser : déplacer · 🗑 : supprimer`;
   if (tasks && (e.tag || e.project)){
     const wrap = document.createElement('div'); wrap.className = 'badges';
@@ -3225,15 +3277,8 @@ async function chargerDonnees(){
   } else { state = clone(DEFAULT); semaineChargee = null; plan = {}; ensureIds(); persist(); }
   $('#hidePlaced').checked = hide.placed; $('#hideBlocked').checked = hide.blocked; $('#hideLater').checked = hide.later; $('#hideDated').checked = !!hide.dated;
 }
-const videsProposes = new Set();
-function verifierBlocsVides(){
-  if (!BUREAU || !tasks) return;
-  if (document.querySelector('.toast')){ clearTimeout(verifierBlocsVides.t); verifierBlocsVides.t = setTimeout(verifierBlocsVides, 7300); return; }
-  const vide = state.events.find(e => e.auto && e.vu && !videsProposes.has(e.id) && !dayFiles(e.id).length);
-  if (!vide) return;
-  videsProposes.add(vide.id);
-  toast(`Le bloc « ${vide.title} » (${DAYS[vide.d]} ${fmtMin(vide.start)}) est vide : le supprimer ?`, 'Supprimer', () => supprimerCase([vide]));
-}
+// Un bloc créé en y glissant une tâche reste en place une fois vidé (il compte dans l'équilibre) : il s'affiche « libre ».
+const blocLibre = (grp) => BUREAU && !!tasks && grp[0].auto && !grp.some(x => dayFiles(x.id).length);
 async function chargerTaches(){
   if (!CFG || !CFG.coffre) return;
   const files = await cadence.lireTaches(), items = [];
@@ -3242,7 +3287,6 @@ async function chargerTaches(){
   suivreReports();
   render();
   syncGoogle();
-  setTimeout(verifierBlocsVides, 500);
   majDailyAuto();
   if (!rattrapageVu){ rattrapageVu = true; setTimeout(ouvrirRattrapage, 900); setTimeout(notifierIncoherences, 5000); }
 }
@@ -3338,14 +3382,58 @@ function renderEntourage(){
   box.innerHTML = `<div class="ent${tard ? ' tard' : ''}"><span>💬 Un petit message à <b>${esc(choix.nom)}</b> ? <small>(${depuis(choix)})</small></span>
     <span class="ent-b"><button type="button" class="btn on" data-a="fait">✓ C'est fait</button><button type="button" class="btn" data-a="autre" title="Proposer quelqu'un d'autre aujourd'hui">Un autre</button></span>
     ${retard.length ? `<div class="ent-r">Plus de 3 semaines : ${retard.map(p => `<button type="button" data-n="${esc(p.nom)}" title="Noter un message envoyé aujourd'hui">${esc(p.nom)}</button>`).join(' ')}</div>` : ''}</div>`;
-  const fait = (nom) => { const p = (state.entourage || []).find(x => x.nom === nom); if (p){ p.dernier = auj; save(); renderEntourage(); toast(`💬 Noté pour ${nom}.`); } };
+  const fait = (nom) => { const p = (state.entourage || []).find(x => x.nom === nom); if (p){ p.dernier = auj; p.messages = [...new Set((p.messages || []).concat(auj))].sort().slice(-200); save(); renderEntourage(); toast(`💬 Noté pour ${nom}.`); } };
   box.querySelector('[data-a="fait"]').onclick = () => fait(choix.nom);
   box.querySelector('[data-a="autre"]').onclick = () => { state.entourageSaut = {jour: auj, noms: sautes.concat(choix.nom)}; save(); renderEntourage(); };
   box.querySelectorAll('.ent-r button').forEach(b => b.onclick = () => fait(b.dataset.n));
+  const encart = box.querySelector('.ent'); encart.title = 'Clic : voir ton entourage en système solaire'; encart.onclick = (ev) => { if (!ev.target.closest('button')) ouvrirOrbite(); };
   if (state.entourageAlerte !== auj && retard.concat(tard ? [choix] : []).length){
     state.entourageAlerte = auj; save();
     setTimeout(() => toast(`💬 Ça fait un moment pour ${retard.concat(tard ? [choix] : []).map(p => p.nom).slice(0, 3).join(', ')} : un petit message ?`), 1500);
   }
+}
+
+/* ---------- entourage en système solaire : toi au centre, chacun en orbite ----------
+   Distance au soleil = jours depuis le dernier message ; taille = nombre de messages notés.
+   Les planètes proches tournent vite, les lointaines lentement ; le cercle rouge marque 3 semaines. */
+const ORB_COUL = ['#2a78d6', '#eb6834', '#1baf7a', '#eda100', '#e87ba4', '#008300', '#6250d6', '#e34948', '#0e9bb0', '#a0522d'];
+let orbiteAnim = null;
+function ouvrirOrbite(){
+  let d = $('#dlgOrbite');
+  if (!d){ d = document.createElement('dialog'); d.id = 'dlgOrbite'; d.className = 'large'; document.body.appendChild(d);
+    d.addEventListener('close', () => { cancelAnimationFrame(orbiteAnim); orbiteAnim = null; }); }
+  const l = (state.entourage || []).slice().sort((a, b) => a.nom.localeCompare(b.nom, 'fr'));
+  const C = 230, R0 = 46, PAS = 5.2, MAXJ = 34, rayon = (j) => R0 + Math.min(j == null ? MAXJ : j, MAXJ) * PAS;
+  const anneaux = [7, 14, 21, 28].map(j => `<circle cx="${C}" cy="${C}" r="${rayon(j)}" class="orb-ref${j === 21 ? ' rouge' : ''}"/><text x="${C + 4}" y="${C - rayon(j) - 3}" class="orb-txt${j === 21 ? ' rouge' : ''}">${j === 21 ? '3 sem.' : j + ' j'}</text>`).join('');
+  const pl = l.map((p, i) => { const j = joursDepuis(p.dernier), n = (p.messages || []).length || (p.dernier ? 1 : 0);
+    return {p, j, n, r: rayon(j), taille: Math.min(15, 7 + n * 1.2), coul: ORB_COUL[i % ORB_COUL.length], a0: i / Math.max(1, l.length) * Math.PI * 2}; });
+  const depuis = (x) => x.j == null ? 'pas encore noté' : x.j === 0 ? "aujourd'hui" : x.j === 1 ? 'hier' : `il y a ${x.j} j`;
+  d.innerHTML = `<h3>💬 Ton entourage</h3>
+    <p class="orb-aide">Toi au centre. Plus une personne est loin, plus ton dernier message est ancien ; sa taille montre le nombre de messages notés. Clic sur une planète : noter un message aujourd'hui.</p>
+    ${l.length ? `<svg viewBox="0 0 ${C * 2} ${C * 2}" class="orbite" role="img" aria-label="Entourage en système solaire">
+      ${anneaux}${pl.map(x => `<circle cx="${C}" cy="${C}" r="${x.r}" class="orb-chemin"/>`).join('')}
+      <circle cx="${C}" cy="${C}" r="24" class="orb-soleil"/><text x="${C}" y="${C + 5}" text-anchor="middle" class="orb-toi">Toi</text>
+      ${pl.map((x, i) => `<g class="orb-pl${x.j == null || x.j >= ENT_MAX ? ' tard' : ''}" data-i="${i}"><title>${esc(x.p.nom)} · ${depuis(x)} · ${x.n} message${x.n > 1 ? 's' : ''} noté${x.n > 1 ? 's' : ''}</title>
+        <circle r="${x.taille}" fill="${x.coul}"/><text y="${x.taille + 13}" text-anchor="middle">${esc(x.p.nom)}</text></g>`).join('')}
+    </svg>` : '<p>Ajoute d\'abord des personnes dans l\'entourage.</p>'}
+    <ul class="orb-liste">${pl.slice().sort((a, b) => (b.j == null ? 1e9 : b.j) - (a.j == null ? 1e9 : a.j)).map(x => `<li><span style="background:${x.coul}"></span>${esc(x.p.nom)} <small>${depuis(x)}</small></li>`).join('')}</ul>
+    <div class="actions"><button type="button" class="btn on" data-a="fermer">Fermer</button></div>`;
+  d.querySelector('[data-a="fermer"]').onclick = () => d.close();
+  const gs = [...d.querySelectorAll('.orb-pl')];
+  gs.forEach(g => g.onclick = () => { const x = pl[+g.dataset.i]; if (x.j === 0){ toast(`💬 Déjà noté aujourd'hui pour ${x.p.nom}.`); return; }
+    if (!confirm(`Noter un message envoyé aujourd'hui à ${x.p.nom} ?`)) return;
+    x.p.dernier = isoOf(new Date()); x.p.messages = [...new Set((x.p.messages || []).concat(x.p.dernier))].sort().slice(-200);
+    save(); renderEntourage(); ouvrirOrbite(); toast(`💬 Noté pour ${x.p.nom}.`); });
+  const calme = matchMedia('(prefers-reduced-motion: reduce)').matches, t0 = performance.now();
+  let pause = false; const svg = d.querySelector('svg.orbite');
+  if (svg){ svg.onmouseenter = () => pause = true; svg.onmouseleave = () => pause = false; }
+  let dec = 0, avant = t0;
+  const tour = (t) => { if (!pause && !calme) dec += (t - avant) / 1000; avant = t;
+    gs.forEach((g, i) => { const x = pl[i], a = x.a0 + dec * 0.9 * Math.pow(R0 / x.r, 1.5);   // proches = rapides
+      g.setAttribute('transform', `translate(${(C + x.r * Math.cos(a)).toFixed(1)} ${(C + x.r * Math.sin(a)).toFixed(1)})`); });
+    orbiteAnim = d.open ? requestAnimationFrame(tour) : null; };
+  if (!d.open) d.showModal();
+  cancelAnimationFrame(orbiteAnim); orbiteAnim = requestAnimationFrame(tour);
 }
 
 /* ---------- tâches repoussées : on compte les reports de date ---------- */
@@ -3566,7 +3654,7 @@ function ouvrirCategories(){
     projects: projDefs().map(p => ({...p})).concat(vus.projects.filter(n => !projDefs().some(p => p.name === n)).map(n => ({name: n, cat: 'routine', neuf: true}))),
     contexts: (state.contexts || []).map(n => ({name: n})).concat(vus.contexts.filter(n => !(state.contexts || []).includes(n)).map(n => ({name: n, neuf: true}))),
     cats: Object.keys(CATS).map(c => ({name: c, cat: c, icon: ((state.catIcons || {})[c]) || ''})),
-    people: (state.entourage || []).map(p => ({name: p.nom, dernier: p.dernier || ''})),
+    people: (state.entourage || []).map(p => ({name: p.nom, dernier: p.dernier || '', messages: p.messages || []})),
   };
   catTab = 'tags'; dessinerCategories();
   $('#dlgCat').showModal();
@@ -3634,7 +3722,7 @@ $('#catForm').onsubmit = (e) => {
   const propre = (l) => { const vu = new Set(); return l.map(x => ({...x, name: String(x.name || '').trim()})).filter(x => x.name && !vu.has(x.name) && vu.add(x.name)); };
   state.tags = propre(catEdit.tags).map(t => ({name: t.name, label: sansEmoji((t.label || '').trim()) || t.name, cat: CATS[t.cat] ? t.cat : 'routine', icon: t.icon || emojiVersIcone(t.label) || '', nature: t.nature || '', ...(t.repete != null ? {repete: !!t.repete} : {})}));
   state.projects = propre(catEdit.projects).map(p => ({name: p.name, cat: CATS[p.cat] ? p.cat : 'routine', icon: p.icon || '', nature: p.nature || ''}));
-  state.entourage = propre(catEdit.people).map(p => ({nom: p.name, dernier: p.dernier || ''}));
+  state.entourage = propre(catEdit.people).map(p => ({nom: p.name, dernier: p.dernier || '', messages: p.messages || []}));
   state.catIcons = Object.fromEntries(catEdit.cats.filter(c => c.icon).map(c => [c.cat, c.icon]));
   state.contexts = propre(catEdit.contexts).map(c => c.name);
   save(); $('#dlgCat').close(); render();
