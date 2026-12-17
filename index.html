@@ -3293,11 +3293,14 @@ async function chargerTaches(){
   render();
   syncGoogle();
   majDailyAuto();
+  // la liste de rattrapage déjà ouverte est refaite avec les tâches fraîches (cochées ailleurs entre-temps)
+  if ($('#dlgRetard').open){ $('#dlgRetard').close(); ouvrirRattrapage(); }
   if (!rattrapageVu){ rattrapageVu = true; setTimeout(ouvrirRattrapage, 900); setTimeout(notifierIncoherences, 5000); }
 }
 
 /* ---------- au démarrage : tâches des jours précédents à replacer ou valider ---------- */
 let rattrapageVu = false;
+let synchroBloque = true;   // vrai tant que Syncthing n'a pas fini d'apporter les changements des autres appareils
 const hier = () => isoOf(new Date(Date.now() - 864e5));
 const recurrentesEnRetard = () => (tasks ? tasks.items : []).filter(t => t.recurring && t.status !== 'done' && occurrencesEnRetard(t, hier()).length);
 const enRetard = () => { const auj = isoOf(new Date()); return (tasks ? tasks.items : []).filter(t => !t.recurring && t.status !== 'done' && (t.scheduled || t.due) && (t.scheduled || t.due).slice(0, 10) < auj); };
@@ -3320,6 +3323,8 @@ function prochainCreneau(t){
 const libJour = (date) => { const auj = new Date(), dem = new Date(); dem.setDate(auj.getDate() + 1);
   return isoOf(date) === isoOf(auj) ? "aujourd'hui" : isoOf(date) === isoOf(dem) ? 'demain' : date.toLocaleDateString('fr-FR', {weekday: 'long', day: 'numeric', month: 'numeric'}); };
 function ouvrirRattrapage(){
+  // pendant la synchro, les tâches cochées sur un autre ordinateur ne sont pas encore arrivées : on attend
+  if (BUREAU && synchroBloque){ setTimeout(ouvrirRattrapage, 2000); return; }
   if (!BUREAU || document.querySelector('dialog[open]')) { if (BUREAU && (enRetard().length || recurrentesEnRetard().length)) setTimeout(ouvrirRattrapage, 3000); return; }
   const liste = enRetard(), recs = recurrentesEnRetard(); if (!liste.length && !recs.length) return;
   const box = $('#rtListe'); box.innerHTML = '';
@@ -4294,6 +4299,7 @@ async function demarrer(){
   let tPastille = null, voileHaut = null;
   const majSynchro = (x) => {
     if (!x) return;
+    synchroBloque = !!x.bloquant;
     voile.querySelector('.sv-texte').textContent = x.texte || 'Synchronisation…';
     if (x.bloquant){
       if (!voile.open) voile.showModal();
@@ -4308,7 +4314,7 @@ async function demarrer(){
     pastille.title = `Syncthing : ${x.texte}${x.detail ? ' (' + x.detail + ')' : ''}`;
     if (x.etat === 'ajour') tPastille = setTimeout(() => pastille.classList.add('reduite'), 3000);
   };
-  cadence.surSynchro(majSynchro); cadence.synchroEtat().then(majSynchro).catch(() => {});
+  cadence.surSynchro(majSynchro); cadence.synchroEtat().then(majSynchro).catch(() => { synchroBloque = false; });
   cadence.surConflitsFusionnes((n, v) => toast(`🔀 ${n ? `${n} version${n > 1 ? 's' : ''} en conflit fusionnée${n > 1 ? 's' : ''} dans ta semaine` : 'Rien à fusionner'}${v ? ` · ${v} ancienne${v > 1 ? 's' : ''} copie${v > 1 ? 's' : ''} rangée${v > 1 ? 's' : ''}` : ''}.`));
 }
 if (!BUREAU && ensureIds()) save();

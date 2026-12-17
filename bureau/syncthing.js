@@ -47,10 +47,12 @@ function lireConfig(coffre) {
 // etat : état brut ; phase + texte : ce qu'on affiche ; bloquant : l'interface attend (voile) et les écritures aussi.
 // Le blocage s'arrête de lui-même : 2 min au plus de synchro, 15 s hors ligne (une fois, jusqu'au retour à « à jour »).
 let etat = { etat: 'inconnu', detail: '', phase: 'contact', texte: 'Contact de Syncthing…', bloquant: true };
-let ecouteur = () => {}, repriseJusqua = 0, horsLigneAccepte = false, horsLigneDepuis = 0, attenteDepuis = 0, enCours = null, dernier = 0, cfg = null, cfgLu = 0, cfgCoffre = null;
+let ecouteur = () => {}, repriseDepuis = 0, derniereMesure = 0, horsLigneAccepte = false, horsLigneDepuis = 0, attenteDepuis = 0, enCours = null, dernier = 0, cfg = null, cfgLu = 0, cfgCoffre = null;
 const surChangement = (fn) => { ecouteur = fn; };
 const lireEtat = () => etat;
-const apresVeille = () => { repriseJusqua = Date.now() + 15000; };
+// Sortie de veille : juste après, Syncthing croit encore reliée l'ancienne connexion au NAS et annonce « rien à recevoir ».
+// On attend donc une connexion NOUVELLE (ouverte après le réveil) et stable, avant de déclarer le coffre à jour.
+const apresVeille = () => { repriseDepuis = Date.now(); };
 const TEXTES = { contact: 'Contact de Syncthing…', connexion: 'Connexion au serveur (NAS)…', reprise: 'Reprise après la veille…',
   synchro: 'Synchronisation…', horsligne: 'Hors ligne : aucun appareil relié', arrete: 'Syncthing ne répond pas', ajour: 'À jour', absent: '' };
 function poser(e, detail = '', phase = e, n = 0) {
@@ -75,6 +77,9 @@ async function api(c, chemin) {
 }
 
 async function mesurer(coffre) {
+  // un trou de plus de 20 s entre deux mesures (relevées toutes les 2 s) = l'ordinateur sortait de veille,
+  // même si l'annonce du réveil n'est pas encore arrivée : c'était la faille du 17/12 (écriture 25 s après le réveil)
+  const t = Date.now(); if (derniereMesure && t - derniereMesure > 20000) apresVeille(); derniereMesure = t;
   if (!coffre) return poser('absent');
   if (!cfg || cfgCoffre !== coffre || Date.now() - cfgLu > 60000) { cfg = lireConfig(coffre); cfgLu = Date.now(); cfgCoffre = coffre; }
   if (!cfg) return poser('absent');
@@ -85,10 +90,16 @@ async function mesurer(coffre) {
   if (!autres.length) return poser('ajour');
   const relies = autres.filter(id => { const x = (liens.connections || {})[id]; return x && x.connected && (!x.startedAt || maintenant - Date.parse(x.startedAt) > 5000); });
   if (!relies.length) return poser('horsligne', 'aucun appareil relié (NAS éteint ou hors de chez toi ?)');
-  if (maintenant < repriseJusqua) return poser('attente', 'reprise après la veille', 'reprise');
+  if (repriseDepuis){
+    // une connexion ouverte après le réveil, depuis plus de 8 s (le temps d'échanger les listes de fichiers) ;
+    // si l'ancienne connexion a vraiment survécu à la veille, on l'accepte au bout de 25 s
+    const neuve = relies.some(id => { const t = Date.parse((liens.connections[id] || {}).startedAt || 0); return t > repriseDepuis && maintenant - t > 8000; });
+    if (!neuve && maintenant - repriseDepuis < 25000) return poser('attente', 'reprise après la veille', 'reprise');
+  }
   const n = +db.needTotalItems || 0;
   if (n > 0) return poser('attente', `${n} fichier${n > 1 ? 's' : ''} à recevoir`, 'recuperation', n);
   if (/^sync/.test(db.state || '')) return poser('attente', 'synchronisation en cours', 'synchro');
+  repriseDepuis = 0;
   return poser('ajour');
 }
 // Une seule mesure à la fois, et pas plus d'une par seconde
