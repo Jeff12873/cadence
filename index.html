@@ -1158,12 +1158,15 @@ const expanded = new Set();
 // Temporisations (ms) : réglées en un seul endroit
 const TEMPO = {plus: 800, plusReste: 1500, ouvrirEnGlissant: 1200, toast: 4500, toastAction: 6500, clignote: 2800};
 const rid = () => Math.random().toString(36).slice(2, 9);
-let minuteurPersist = null;
+// jeton : la lecture dont vient l'état en mémoire ; le bureau n'enregistre que ce qui a changé depuis
+let minuteurPersist = null, jeton = 0, modifs = 0;
+function enregistrer(initial){
+  clearTimeout(minuteurPersist); minuteurPersist = null;
+  return cadence.ecrireDonnees({format: 'cadence/2', semaine: state, plan, masquer: hide, jeton}, !!initial).catch(e => alert('Enregistrement impossible : ' + messageErreur(e)));
+}
 function persist(){
   if (!BUREAU || !CFG || !CFG.coffre) return;
-  clearTimeout(minuteurPersist);
-  minuteurPersist = setTimeout(() => cadence.ecrireDonnees({format: 'cadence/1', semaine: state, plan, masquer: hide})
-    .catch(e => alert('Enregistrement impossible : ' + messageErreur(e))), 400);
+  modifs++; clearTimeout(minuteurPersist); minuteurPersist = setTimeout(() => enregistrer(), 400);
 }
 const messageErreur = (e) => String(e && e.message || e).replace(/^Error invoking remote method '[^']+': (Error: )?/, '');
 // Ancien format (lignes + cellules + durée en lignes) → blocs avec début et fin, en minutes
@@ -1357,7 +1360,7 @@ const AIDE = [
   <ol><li>Relier ton coffre</li><li>Construire ta semaine type</li><li>Ranger tes tâches dans les blocs</li><li>Organiser tags, projets et lieux</li><li>Travailler avec tes notes</li><li>Ajouter tes agendas</li><li>Les petits plus : météo, équilibre, entourage</li></ol>`},
  {t: '1. Relier ton coffre', h: `<ol><li>Ouvre <b>⚙️ Réglages</b> et choisis le dossier de ton coffre Obsidian.</li>
   <li>Cadence lit les tâches du plugin <b>TaskNotes</b> (le dossier est repris de ses réglages).</li>
-  <li>Ta semaine est enregistrée dans un fichier du coffre (par défaut <code>Cadence.json</code>), donc synchronisée comme le reste de tes notes.</li></ol>
+  <li>Ta semaine est enregistrée dans le coffre (un petit fichier par ordinateur, à côté de <code>Cadence.json</code>), donc synchronisée comme le reste de tes notes.</li></ol>
   <p class="aide-tip">Toute modification faite dans Obsidian apparaît en direct dans Cadence, et inversement.</p>`},
  {t: '2. La semaine type : les blocs', h: `<p>Un <b>bloc</b> est un créneau de ta semaine : « Bilan de compétences 9h–11h », « Courses », « Cardio boxe »…</p>
   <ol><li><b>Créer</b> : dans un espace vide, <b>clique et glisse</b> vers le haut ou le bas ; la plage suit ta souris avec ses heures, et le bloc est créé sur cette durée quand tu relâches (Nextcloud connecté : tu choisis bloc Cadence ou rendez-vous Nextcloud). Dans la fenêtre du nouveau bloc, choisis sa <b>liste</b> (catégorie) : le bloc prend son nom et sa couleur ; ce que tu tapes dans « Tâche à faire dans ce bloc » devient une <b>tâche</b> TaskNotes datée au début du bloc.</li>
@@ -1429,7 +1432,11 @@ const AIDE = [
   <li><b>✓ C'est fait</b> note la date ; <b>Un autre</b> propose quelqu'un d'autre pour aujourd'hui.</li>
   <li>Au-delà du cercle D (3 semaines par défaut), la personne passe en orange.</li>
   <li><b>Clic sur l'encart</b> : ton entourage en <b>système solaire</b>, toi au centre. Un message noté place la personne <b>en haut (A)</b> ; avec le temps elle descend une <b>spirale</b> vers l'extérieur : à gauche (B), en bas (C), à droite (D), puis tout dehors (E). Tes contacts s'étalent ainsi tout autour. Les <b>durées des cercles</b> se règlent sous le dessin (par défaut 7, 14, 21 et 28 jours) ; D déclenche le rappel « un petit message ». La taille d'une planète grandit avec le nombre de messages notés ; clic sur une planète : noter un message aujourd'hui</li></ol>`},
- {t: '10. Plusieurs ordinateurs', h: `<p>Ta semaine (Cadence.json) peut être partagée par plusieurs ordinateurs grâce à la synchronisation du coffre (Syncthing…). Avant d'enregistrer, Cadence regarde si l'autre ordinateur a changé la semaine entre-temps : il <b>fusionne</b> les deux au lieu d'écraser. Il n'écrit rien quand rien n'a changé.</p><p><b>Syncthing :</b> si le coffre est synchronisé par Syncthing, Cadence lit son état sur l'ordinateur. Tant que des changements arrivent d'un autre appareil (au démarrage, après la veille), un <b>voile</b> couvre Cadence avec l'icône Syncthing et l'étape en cours (contact de Syncthing, connexion au serveur, récupération de fichiers, synchronisation) : <b>aucune manipulation n'est possible</b> avant la fin, pour ne jamais travailler sur une version périmée. Le voile se retire seul : dès que tout est à jour, après 2 min au plus, ou après 15 s si aucun appareil n'est relié (NAS éteint, hors de chez toi). Ensuite, une petite pastille en bas à gauche montre l'état (« À jour ✓ », hors ligne, Syncthing arrêté).</p><p>Si la synchronisation a quand même créé des <b>copies en conflit</b> (« Cadence.sync-conflict-… »), Cadence propose de les fusionner : ce qui manque est ajouté (blocs, XP, reports…). Un élément supprimé d'un seul côté peut réapparaître. Les copies de plus de 3 jours sont seulement rangées. L'ancienne version et les copies vont dans le dossier « sauvegardes » de Cadence sur l'ordinateur, rien n'est effacé. Les copies en conflit de la note du programme du jour sont rangées de la même façon, si elles ne diffèrent que par la partie écrite par Cadence.</p>`},
+ {t: '10. Plusieurs ordinateurs', h: `<p><b>Chaque ordinateur a son propre fichier</b> dans le coffre (« Cadence.xxxxxx.json », à côté de Cadence.json) et n'écrit que dans celui-là ; Cadence les lit tous et garde, pour chaque bloc, chaque ami, chaque réglage, la version la plus récente. Comme un fichier n'a jamais deux auteurs, la synchronisation ne peut plus créer de versions en conflit de ta semaine. Ne supprime pas ces fichiers : ensemble, ils forment ta semaine.</p>
+  <p><b>Ce que Cadence garde</b> : tes blocs et semaines types, ton entourage et les dates de contact, tes réglages (listes, couleurs, météo), tes liens entre tâches et rendez-vous, tes XP. Les tâches, notes et rendez-vous sont toujours relus dans le coffre et les agendas. L'affichage (zoom, filtres, semaine affichée) et le compteur de reports restent propres à chaque ordinateur.</p>
+  <p><b>Au lancement</b>, si Syncthing synchronise le coffre, Cadence ne s'ouvre qu'une fois les changements des autres appareils reçus ; une petite fenêtre montre l'étape en cours. Même chose au réveil de l'ordinateur ou quand des changements arrivent : un voile bloque tout jusqu'à la fin. Rien ne se débloque tout seul : si aucun appareil ne répond (hors de chez toi, NAS éteint), le bouton <b>Continuer sans attendre</b> apparaît après 20 secondes (1 minute si une synchro traîne).</p>
+  <p><b>Tu peux laisser Cadence ouvert sur deux ordinateurs</b> : celui que tu n'utilises pas affiche les changements de l'autre et n'écrit rien. La note du programme du jour est tenue par l'ordinateur utilisé en dernier.</p>
+  <p>Utilise la <b>même version</b> de Cadence partout : une version 1.0.65 ou plus ancienne ne voit pas les nouveaux fichiers. Si tu modifies hors ligne le même bloc sur deux ordinateurs, la dernière modification gagne.</p>`},
  {t: 'Astuces et raccourcis', h: `<ul><li><b>F1</b> : ouvrir ce guide. <b>Échap</b> : fermer une fenêtre.</li>
   <li>Déposer une tâche sur un bloc d'une autre catégorie : Cadence demande confirmation.</li>
   <li><b>Ctrl+S</b> dans une note : enregistrer tout de suite.</li>
@@ -3272,14 +3279,16 @@ async function chargerConfig(){
   CFG = await cadence.config(); TN = CFG.tasknotes;
   VAULT = CFG.nomCoffre || 'Obsidian';
   TASK_DIR = (TN.dossier || '').replace(/\/?$/, '/');
-  $('#note').textContent = CFG.coffre ? `Semaine enregistrée dans « ${CFG.donnees} » du coffre ${VAULT}. Les tâches se mettent à jour toutes seules.` : 'Aucun coffre choisi : ouvre les réglages.';
+  $('#note').textContent = CFG.coffre ? `Semaine enregistrée dans le coffre ${VAULT}. Les tâches se mettent à jour toutes seules.` : 'Aucun coffre choisi : ouvre les réglages.';
 }
 async function chargerDonnees(){
-  const d = await cadence.lireDonnees();
+  // une modification encore en mémoire est enregistrée avant de relire ; si une autre arrive pendant la lecture, on recommence
+  let d, n; do { if (minuteurPersist) await enregistrer(); n = modifs; d = await cadence.lireDonnees(); } while (n !== modifs);
+  jeton = d ? d.jeton : 0;
   if (d && d.semaine && (Array.isArray(d.semaine.events) || Array.isArray(d.semaine.rows))){
     state = d.semaine; semaineChargee = null; plan = d.plan || {}; hide = Object.assign({placed:false, blocked:false, later:true, dated:false}, d.masquer || {});
-    if (ensureIds()) persist();
-  } else { state = clone(DEFAULT); semaineChargee = null; plan = {}; ensureIds(); persist(); }
+    if (ensureIds()) await enregistrer(true);
+  } else { state = clone(DEFAULT); semaineChargee = null; plan = {}; ensureIds(); await enregistrer(true); jeton = ((await cadence.lireDonnees()) || {}).jeton || 0; }
   $('#hidePlaced').checked = hide.placed; $('#hideBlocked').checked = hide.blocked; $('#hideLater').checked = hide.later; $('#hideDated').checked = !!hide.dated;
 }
 // Un bloc créé en y glissant une tâche reste en place une fois vidé (il compte dans l'équilibre) : il s'affiche « libre ».
@@ -3474,7 +3483,7 @@ function ouvrirOrbite(){
   cancelAnimationFrame(orbiteAnim); orbiteAnim = requestAnimationFrame(tour);
 }
 
-/* ---------- tâches repoussées : on compte les reports de date ---------- */
+/* ---------- tâches repoussées : on compte les reports de date (compteur propre à cet ordinateur, jamais synchronisé) ---------- */
 function suivreReports(){
   const r = state.reports = state.reports || {}, vus = new Set(); let change = false;
   tasks.items.forEach(t => {
@@ -3485,7 +3494,7 @@ function suivreReports(){
     else if (d !== x.d){ if (d > x.d) x.n++; x.d = d; change = true; }
   });
   Object.keys(r).forEach(f => { if (!vus.has(f)){ delete r[f]; change = true; } });
-  if (change) save();
+  if (change) persist();
 }
 const nbReports = (t) => { const x = (state.reports || {})[t.file]; let n = x ? x.n : 0; if (t.scheduled && t.status !== 'done' && !t.recurring && t.scheduled.slice(0, 10) < isoOf(new Date())) n++; return n; };
 // Découper : une première étape de 15 minutes, aujourd'hui
@@ -4049,8 +4058,6 @@ function programmeDuJour(jour = new Date()){
   });
   const reste = datees.filter(t => !pris.has(t.file));
   if (reste.length){ L.push('>', '> **Aussi aujourd\'hui**'); reste.forEach(t => L.push(ligneTache(t))); }
-  const n = new Date();
-  L.push('>', `> <small>Mis à jour par Cadence le ${n.toLocaleDateString('fr-FR')} à ${n.toLocaleTimeString('fr-FR', {hour: '2-digit', minute: '2-digit'})}</small>`);
   return L.join('\n');
 }
 async function majDaily(){
@@ -4259,7 +4266,7 @@ $('#setForm').onsubmit = async (e) => {
   if (BUREAU) cadence.suivreNotes(state.daily.dossier).catch(() => {});
   const data = $('#sData').value.trim() || 'Cadence.json';
   try {
-    if (data !== CFG.donnees){ await cadence.reglerDonnees(data); await chargerConfig(); const d = await cadence.lireDonnees(); if (d && d.semaine) await chargerDonnees(); }
+    if (data !== CFG.donnees){ await cadence.reglerDonnees(data); await chargerConfig(); const d = await cadence.lireDonnees(); await chargerDonnees(); }
     await enregistrerAgendasReglages();
     persist(); $('#dlgSet').close(); render(); if (ongletNotes) chargerNotes(); chargerMeteo();
   } catch(err){ alert(messageErreur(err)); }
@@ -4283,7 +4290,18 @@ async function demarrer(){
     if (ne && !ne.sale){ try { const r = await cadence.lireNote(ne.dossier, ne.nom); if (r.mtime !== ne.mtime){ ne.mtime = r.mtime; $('#neText').value = r.texte; neApercu(); neEtat('Mise à jour depuis le coffre'); } } catch(e){} }
   });
   cadence.surChangementTaches(chargerTaches);
-  cadence.surChangementDonnees(async () => { await chargerDonnees(); render(); });
+  // Changements venus d'un autre ordinateur : affichés tout de suite, sauf pendant un geste ou une fenêtre ouverte (juste après)
+  let souris = false, tRelire = null;
+  document.addEventListener('pointerdown', () => { souris = true; }, true);
+  ['pointerup', 'pointercancel', 'dragend', 'drop'].forEach(t => document.addEventListener(t, () => { souris = false; }, true));
+  const relire = async () => { clearTimeout(tRelire);
+    if (souris || [...document.querySelectorAll('dialog[open]')].some(d => d.id !== 'synchroVoile')){ tRelire = setTimeout(relire, 1000); return; }
+    await chargerDonnees(); render(); };
+  cadence.surChangementDonnees(relire);
+  // Cet ordinateur sert : c'est lui qui tient désormais la note du programme du jour (l'autre, resté ouvert, n'y touche plus)
+  let derniereMain = 0;
+  const prendreMain = async () => { if (synchroBloque || Date.now() - derniereMain < 20000) return; derniereMain = Date.now(); try { if (await cadence.prendreMain()) majDailyAuto(); } catch(e){} };
+  ['pointerdown', 'keydown'].forEach(t => document.addEventListener(t, prendreMain, true));
   // Syncthing : pendant la synchro, un voile bloque toute manipulation (icône avec éclat de lumière + statut) ;
   // ensuite une petite pastille reste dans le coin avec l'état.
   // Icône (cercle et trois nœuds) ; l'éclat est un dégradé blanc qui balaie en diagonale, masqué par la forme de l'icône
@@ -4291,7 +4309,8 @@ async function demarrer(){
   const iconeST = () => { const i = ++nIcone, formes = (c) => `<circle cx="32" cy="32" r="22" fill="none" stroke="${c}" stroke-width="5"/><g stroke="${c}" stroke-width="3" stroke-linecap="round"><line x1="32" y1="32" x2="48.9" y2="17.9"/><line x1="32" y1="32" x2="15.1" y2="46.1"/><line x1="32" y1="32" x2="39.5" y2="52.7"/></g><g fill="${c}"><circle cx="48.9" cy="17.9" r="6"/><circle cx="15.1" cy="46.1" r="6"/><circle cx="39.5" cy="52.7" r="6"/><circle cx="32" cy="32" r="4.5"/></g>`;
     return `<svg viewBox="0 0 64 64" aria-hidden="true"><defs><mask id="stm${i}">${formes('#fff')}</mask><linearGradient id="stg${i}" x1="0" y1="0" x2="1" y2="1"><stop offset=".38" stop-color="#fff" stop-opacity="0"/><stop offset=".5" stop-color="#fff" stop-opacity=".95"/><stop offset=".62" stop-color="#fff" stop-opacity="0"/><animateTransform attributeName="gradientTransform" type="translate" values="-1 -1;1 1;1 1" keyTimes="0;.7;1" dur="1.9s" repeatCount="indefinite"/></linearGradient></defs>${formes('currentColor')}<rect class="eclat" x="0" y="0" width="64" height="64" fill="url(#stg${i})" mask="url(#stm${i})"/></svg>`; };
   const voile = document.createElement('dialog'); voile.id = 'synchroVoile';
-  voile.innerHTML = `<div class="sv-icone cristal">${iconeST()}</div><div class="sv-texte"></div><div class="sv-sous">Cadence attend la fin de la synchro avant toute modification.</div>`;
+  voile.innerHTML = `<div class="sv-icone cristal">${iconeST()}</div><div class="sv-texte"></div><div class="sv-sous">Cadence attend la fin de la synchro avant toute modification.</div><button type="button" class="btn hidden" id="svPasser">Continuer sans attendre</button>`;
+  voile.querySelector('#svPasser').onclick = () => cadence.passerSynchro();
   voile.addEventListener('cancel', (ev) => ev.preventDefault());   // Échap ne ferme pas le voile
   const pastille = document.createElement('div'); pastille.id = 'synchroPastille'; pastille.className = 'cache';
   pastille.innerHTML = `<span class="sp-icone">${iconeST()}</span><span class="sp-texte"></span>`;
@@ -4301,6 +4320,7 @@ async function demarrer(){
     if (!x) return;
     synchroBloque = !!x.bloquant;
     voile.querySelector('.sv-texte').textContent = x.texte || 'Synchronisation…';
+    voile.querySelector('#svPasser').classList.toggle('hidden', !x.peutPasser);
     if (x.bloquant){
       if (!voile.open) voile.showModal();
       // une fenêtre ouverte après le voile passerait devant : on le remet au premier plan
@@ -4315,7 +4335,6 @@ async function demarrer(){
     if (x.etat === 'ajour') tPastille = setTimeout(() => pastille.classList.add('reduite'), 3000);
   };
   cadence.surSynchro(majSynchro); cadence.synchroEtat().then(majSynchro).catch(() => { synchroBloque = false; });
-  cadence.surConflitsFusionnes((n, v) => toast(`🔀 ${n ? `${n} version${n > 1 ? 's' : ''} en conflit fusionnée${n > 1 ? 's' : ''} dans ta semaine` : 'Rien à fusionner'}${v ? ` · ${v} ancienne${v > 1 ? 's' : ''} copie${v > 1 ? 's' : ''} rangée${v > 1 ? 's' : ''}` : ''}.`));
 }
 if (!BUREAU && ensureIds()) save();
 window.addEventListener('resize', drawNow);

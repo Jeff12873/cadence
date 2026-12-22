@@ -33,8 +33,8 @@ qui utilise le plugin [TaskNotes](https://github.com/callumalpass/tasknotes).
 ## Principes
 
 - **Coquille vide** : l'application ne contient aucune donnée. Au premier lancement, on choisit son coffre.
-- **Fichier dans le coffre** : la semaine type, les tags et les projets sont enregistrés dans un fichier JSON du coffre
-  (`Cadence.json` par défaut, réglable), synchronisé avec le reste des notes.
+- **Un fichier par ordinateur** : semaines, réglages et entourage sont enregistrés dans le coffre, dans un fichier JSON propre
+  à chaque ordinateur (`Cadence.<id>.json`). Cadence les lit tous et garde l'entrée la plus récente : aucun conflit de synchronisation.
 - **Réglages TaskNotes respectés** : dossier des tâches, identification (tag ou propriété), noms des champs,
   statuts et priorités sont lus dans `.obsidian/plugins/tasknotes/data.json`.
 - **Écritures prudentes** : seules quelques lignes précises du frontmatter ou du corps sont modifiées ; si la note a changé

@@ -9,7 +9,9 @@ contextBridge.exposeInMainWorld('cadence', {
   choisirCoffre: () => ipcRenderer.invoke('choisir-coffre'),
   reglerDonnees: (relatif) => ipcRenderer.invoke('regler-donnees', relatif),
   lireDonnees: () => ipcRenderer.invoke('lire-donnees'),
-  ecrireDonnees: (donnees) => ipcRenderer.invoke('ecrire-donnees', donnees),
+  ecrireDonnees: (donnees, initial) => ipcRenderer.invoke('ecrire-donnees', donnees, initial),
+  prendreMain: () => ipcRenderer.invoke('prendre-main'),
+  passerSynchro: () => ipcRenderer.invoke('synchro-passer'),
   lireTaches: () => ipcRenderer.invoke('lire-taches'),
   cocher: (nom, index, fait, mtime) => ipcRenderer.invoke('cocher', nom, index, fait, mtime),
   remplacerLigne: (nom, index, lien, mtime) => ipcRenderer.invoke('remplacer-ligne', nom, index, lien, mtime),
@@ -61,5 +63,4 @@ contextBridge.exposeInMainWorld('cadence', {
   surChangementDonnees: (fn) => ipcRenderer.on('donnees-changees', () => fn()),
   synchroEtat: () => ipcRenderer.invoke('synchro-etat'),
   surSynchro: (fn) => ipcRenderer.on('synchro-etat', (e, x) => fn(x)),
-  surConflitsFusionnes: (fn) => ipcRenderer.on('conflits-fusionnes', (e, n, v) => fn(n, v)),
 });

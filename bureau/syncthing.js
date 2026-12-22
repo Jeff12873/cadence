@@ -6,7 +6,11 @@
 // sur cet ordinateur (son interface locale, avec la clé de sa configuration) et les écritures attendent.
 //
 // États : absent (Syncthing ne synchronise pas ce coffre : on ne bloque rien), arrete (ne répond pas),
-// horsligne (aucun appareil relié), attente (fichiers à recevoir), ajour.
+// horsligne (aucun appareil relié), attente (contact ou fichiers à recevoir), ajour.
+//
+// Au lancement et au réveil, « rien à recevoir » ne prouve rien : les autres appareils n'ont pas encore annoncé
+// leurs changements. On ne déclare « à jour » qu'une fois les appareils reliés depuis assez longtemps.
+// Rien ne se débloque tout seul : seul l'utilisateur peut choisir de continuer sans attendre.
 
 const fs = require('node:fs');
 const path = require('node:path');
@@ -44,27 +48,27 @@ function lireConfig(coffre) {
   return null;
 }
 
-// etat : état brut ; phase + texte : ce qu'on affiche ; bloquant : l'interface attend (voile) et les écritures aussi.
-// Le blocage s'arrête de lui-même : 2 min au plus de synchro, 15 s hors ligne (une fois, jusqu'au retour à « à jour »).
-let etat = { etat: 'inconnu', detail: '', phase: 'contact', texte: 'Contact de Syncthing…', bloquant: true };
-let ecouteur = () => {}, repriseDepuis = 0, derniereMesure = 0, horsLigneAccepte = false, horsLigneDepuis = 0, attenteDepuis = 0, enCours = null, dernier = 0, cfg = null, cfgLu = 0, cfgCoffre = null;
+// etat : état brut ; phase + texte : ce qu'on affiche ; bloquant : tout attend ; peutPasser : proposer « continuer sans attendre »
+let etat = { etat: 'inconnu', detail: '', phase: 'contact', texte: 'Contact de Syncthing…', bloquant: true, peutPasser: false };
+let ecouteur = () => {}, aVerifier = true, depuis = Date.now(), repriseDepuis = 0, derniereMesure = 0, passe = false, bloqueDepuis = 0, enCours = null, dernier = 0, cfg = null, cfgLu = 0, cfgCoffre = null;
 const surChangement = (fn) => { ecouteur = fn; };
 const lireEtat = () => etat;
 // Sortie de veille : juste après, Syncthing croit encore reliée l'ancienne connexion au NAS et annonce « rien à recevoir ».
 // On attend donc une connexion NOUVELLE (ouverte après le réveil) et stable, avant de déclarer le coffre à jour.
-const apresVeille = () => { repriseDepuis = Date.now(); };
+const apresVeille = () => { repriseDepuis = depuis = Date.now(); aVerifier = true; passe = false; };
+// Choix de l'utilisateur : continuer sans attendre, jusqu'au prochain « à jour »
+const passer = () => { passe = true; return poser(etat.etat, etat.detail, etat.phase, etat.n); };
 const TEXTES = { contact: 'Contact de Syncthing…', connexion: 'Connexion au serveur (NAS)…', reprise: 'Reprise après la veille…',
   synchro: 'Synchronisation…', horsligne: 'Hors ligne : aucun appareil relié', arrete: 'Syncthing ne répond pas', ajour: 'À jour', absent: '' };
 function poser(e, detail = '', phase = e, n = 0) {
   const maintenant = Date.now();
-  if (e === 'ajour') horsLigneAccepte = false;
-  if (e === 'horsligne') { if (!horsLigneDepuis) horsLigneDepuis = maintenant; if (maintenant - horsLigneDepuis >= 15000) horsLigneAccepte = true; } else horsLigneDepuis = 0;
-  if (e === 'attente') { if (!attenteDepuis) attenteDepuis = maintenant; } else attenteDepuis = 0;
-  const bloquant = (e === 'attente' && maintenant - attenteDepuis < 120000) || (e === 'horsligne' && !horsLigneAccepte);
-  if (e === 'horsligne' && bloquant) phase = 'connexion';
+  if (e === 'ajour') passe = false;
+  const bloquant = !['ajour', 'absent'].includes(e) && !passe;
+  if (!bloquant) bloqueDepuis = 0; else if (!bloqueDepuis) bloqueDepuis = maintenant;
+  const peutPasser = bloquant && maintenant - bloqueDepuis > (e === 'attente' ? 60000 : 20000);
   const texte = phase === 'recuperation' ? `Récupération de ${n} fichier${n > 1 ? 's' : ''}…` : (TEXTES[phase] || '');
-  const nouveau = { etat: e, detail, phase, texte, bloquant };
-  const change = ['etat', 'detail', 'phase', 'texte', 'bloquant'].some(k => nouveau[k] !== etat[k]);
+  const nouveau = { etat: e, detail, phase, texte, bloquant, peutPasser, n };
+  const change = Object.keys(nouveau).some(k => nouveau[k] !== etat[k]);
   etat = nouveau;
   if (change) ecouteur(etat);
   return etat;
@@ -88,18 +92,20 @@ async function mesurer(coffre) {
   catch { return poser('arrete', 'Syncthing ne répond pas sur cet ordinateur'); }
   const autres = cfg.appareils.filter(id => id !== statut.myID), maintenant = Date.now();
   if (!autres.length) return poser('ajour');
-  const relies = autres.filter(id => { const x = (liens.connections || {})[id]; return x && x.connected && (!x.startedAt || maintenant - Date.parse(x.startedAt) > 5000); });
-  if (!relies.length) return poser('horsligne', 'aucun appareil relié (NAS éteint ou hors de chez toi ?)');
-  if (repriseDepuis){
-    // une connexion ouverte après le réveil, depuis plus de 8 s (le temps d'échanger les listes de fichiers) ;
-    // si l'ancienne connexion a vraiment survécu à la veille, on l'accepte au bout de 25 s
-    const neuve = relies.some(id => { const t = Date.parse((liens.connections[id] || {}).startedAt || 0); return t > repriseDepuis && maintenant - t > 8000; });
-    if (!neuve && maintenant - repriseDepuis < 25000) return poser('attente', 'reprise après la veille', 'reprise');
-  }
+  const age = (id) => { const x = (liens.connections || {})[id]; return x && x.connected ? maintenant - (Date.parse(x.startedAt) || 0) : -1; };
+  let relies = autres.filter(id => age(id) >= 0);
+  // au réveil, une connexion ouverte avant la veille est sans doute morte ; si elle tient encore après 25 s, elle est bonne
+  if (repriseDepuis && maintenant - repriseDepuis < 25000) { relies = relies.filter(id => maintenant - age(id) > repriseDepuis); if (!relies.length) return poser('attente', 'reprise après la veille', 'reprise'); }
+  if (!relies.length) { aVerifier = true; return poser('horsligne', 'aucun appareil relié (NAS éteint ou hors de chez toi ?)', maintenant - depuis < 60000 ? 'connexion' : 'horsligne'); }
   const n = +db.needTotalItems || 0;
   if (n > 0) return poser('attente', `${n} fichier${n > 1 ? 's' : ''} à recevoir`, 'recuperation', n);
   if (/^sync/.test(db.state || '')) return poser('attente', 'synchronisation en cours', 'synchro');
-  repriseDepuis = 0;
+  if (aVerifier) {
+    // tous reliés depuis 8 s, ou au moins un depuis 20 s (les autres sont éteints) : ils ont annoncé leurs changements
+    const ages = relies.map(age), pret = relies.length === autres.length ? Math.min(...ages) > 8000 : Math.max(...ages) > 20000;
+    if (!pret || /^scan/.test(db.state || '')) return poser('attente', 'échange avec les autres appareils', 'connexion');
+  }
+  aVerifier = false; repriseDepuis = 0;
   return poser('ajour');
 }
 // Une seule mesure à la fois, et pas plus d'une par seconde
@@ -117,4 +123,4 @@ async function attendre(coffre) {
   while (etat.bloquant) { await pause(1000); await verifier(coffre); }
 }
 
-module.exports = { setFetch, lireConfig, verifier, attendre, lireEtat, surChangement, apresVeille };
+module.exports = { setFetch, lireConfig, verifier, attendre, lireEtat, surChangement, apresVeille, passer };
