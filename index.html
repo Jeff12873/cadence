@@ -145,6 +145,37 @@ aside .meta{font-size:11.5px;color:var(--muted);margin-bottom:10px}
 .task .ob{display:inline-flex;align-items:center;padding:0 2px 0 8px}
 .obs{width:15px;height:15px;display:block;filter:saturate(.9)}
 a.ob:hover .obs,.nob:hover .obs{filter:saturate(1.3) drop-shadow(0 0 2px rgba(124,92,224,.6))}
+/* note remplie : le logo brille (reflet de cristal) ; note vide : logo éteint */
+.ecl{position:relative;display:block;width:15px;height:15px}
+.ecl.plein .obs{filter:saturate(1.35) drop-shadow(0 0 3px #A88BFF) drop-shadow(0 0 5px rgba(168,139,255,.7))}
+.ecl.vide .obs{filter:grayscale(.75);opacity:.45}
+.ecl i{display:none}
+.ecl.plein i{display:block;position:absolute;inset:0;overflow:hidden;clip-path:polygon(36% 9%,67% 16%,81% 43%,72% 83%,41% 91%,22% 66%,26% 30%)}
+.ecl.plein i::after{content:"";position:absolute;top:-30%;left:0;width:45%;height:160%;background:linear-gradient(90deg,transparent,rgba(255,255,255,.95),transparent);transform:translateX(-160%) rotate(22deg);animation:reflet 3.6s ease-in-out infinite}
+@keyframes reflet{0%,55%{transform:translateX(-160%) rotate(22deg)}100%{transform:translateX(320%) rotate(22deg)}}
+@media (prefers-reduced-motion:reduce){.ecl.plein i::after{animation:none}}
+/* sélection multiple et menu du clic droit */
+.task.choisie{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent);background:color-mix(in srgb, var(--accent) 12%, var(--paper))}
+.selbar{position:sticky;bottom:6px;z-index:5;display:flex;align-items:center;gap:8px;background:var(--accent);color:var(--card);border-radius:10px;padding:6px 8px 6px 12px;font-size:12.5px;font-weight:700;box-shadow:0 4px 18px rgba(0,0,0,.3)}
+.selbar span{flex:1}
+.selbar button{border:none;border-radius:7px;background:color-mix(in srgb, var(--card) 22%, transparent);color:inherit;font:inherit;padding:3px 9px;cursor:pointer}
+.ctx{position:fixed;z-index:70;min-width:215px;max-width:300px;max-height:min(70vh,460px);overflow:auto;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:5px;box-shadow:0 10px 34px rgba(0,0,0,.35);font-size:13px}
+.ctx .ctx-t{padding:5px 9px 6px;font-size:11.5px;font-weight:700;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ctx button{display:flex;align-items:center;gap:8px;width:100%;border:none;background:transparent;color:inherit;font:inherit;text-align:left;padding:6px 9px;border-radius:7px;cursor:pointer}
+.ctx button:hover,.ctx button:focus-visible{background:color-mix(in srgb, var(--accent) 16%, transparent);outline:none}
+.ctx button .g{flex:none;width:18px;height:18px;display:grid;place-items:center}
+.ctx button .g.cat{border-radius:5px;background:var(--bg);color:var(--fg)}
+.ctx button .x{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ctx button .f{color:var(--muted)}
+.ctx button.danger{color:#E5484D}
+.ctx hr{border:none;border-top:1px solid var(--line);margin:4px 6px}
+.ctx input[type=date]{width:calc(100% - 16px);margin:4px 8px;border:1px solid var(--line);border-radius:7px;padding:5px 7px;background:var(--paper);color:inherit;font:inherit}
+.group h3 .versagenda{margin-left:8px}
+.ncat-couleurs{display:flex;flex-wrap:wrap;gap:7px;margin:4px 0 2px}
+.ncat-couleurs button{width:30px;height:30px;border-radius:8px;border:2px solid transparent;background:var(--bg);color:var(--fg);display:grid;place-items:center;cursor:pointer;padding:0}
+.ncat-couleurs button.on{border-color:var(--fg);box-shadow:0 0 0 2px var(--card),0 0 0 4px var(--fg)}
+.ncat-couleurs input[type=color]{width:30px;height:30px;padding:0;border:none;background:none;cursor:pointer}
+.cat-row.k input[type=color]{padding:1px;height:28px}
 .task .ttrash{flex:none;align-self:center;margin-left:4px;border:none;border-radius:6px;background:transparent;font-size:12px;line-height:1;padding:3px 4px;cursor:pointer;opacity:0;transition:opacity .15s}
 .task:hover .ttrash{opacity:.75}
 .task .ttrash:hover{opacity:1;background:#E5484D}
@@ -347,7 +378,7 @@ svg.lu{flex:none;display:block}
 .chip .lu{color:color-mix(in srgb, var(--fg, currentColor) var(--icf), #000)}
 .group h3 .gh{display:inline-flex;align-items:center;gap:6px}
 .group h3 .gh .lu{color:color-mix(in srgb, var(--fg) var(--icf), #000)}
-.cat-row.k{grid-template-columns:28px 1fr}
+.cat-row.k{grid-template-columns:28px 1fr 46px 52px 30px}
 .ic-btn{width:26px!important;height:26px!important;border-radius:999px!important;padding:0!important;display:grid;place-items:center;border:none!important;opacity:1!important;cursor:pointer;background:color-mix(in srgb, var(--fg) var(--icb), var(--bg))!important;color:color-mix(in srgb, var(--fg) var(--icf), #000);box-shadow:inset 0 0 0 1px color-mix(in srgb, var(--fg) 30%, transparent)}
 .ic-btn:disabled{cursor:default}
 #dlgIcone input[type=search]{width:100%;border:1px solid var(--line);border-radius:8px;padding:7px 10px;background:var(--paper);color:inherit;font:inherit;margin:6px 0 10px;box-sizing:border-box}
@@ -724,7 +755,7 @@ body.retro ::-webkit-scrollbar-track{background:var(--paper)}
           <button class="tab hidden" id="tabNotes" role="tab">Notes</button>
         </div>
         <button class="btn hidden" id="btnNewTask" title="Créer une tâche dans le coffre">＋ Tâche</button>
-        <button class="btn hidden" id="btnDaily" title="Écrit le programme du jour, bloc par bloc, dans la note CADENCE">↻ Daily</button>
+        <button class="btn hidden" id="btnDaily" title="Écrit tout de suite le programme des 7 prochains jours dans la note CADENCE">↻ Weekly</button>
       </div>
       <div id="noteRead" class="hidden">
         <div class="nr-head"><button class="btn" id="nrBack">← Notes</button><div class="nr-title" id="nrTitle"></div><a class="nob" id="nrObs" title="Ouvrir dans Obsidian"></a></div>
@@ -844,7 +875,7 @@ body.retro ::-webkit-scrollbar-track{background:var(--paper)}
         <button type="button" class="tab on" data-k="tags">🏷 Tags</button>
         <button type="button" class="tab" data-k="projects">📁 Projets</button>
         <button type="button" class="tab" data-k="contexts">📍 Lieux</button>
-        <button type="button" class="tab" data-k="cats">🎨 Catégories</button>
+        <button type="button" class="tab" data-k="cats">🎨 Couleurs</button>
         <button type="button" class="tab" data-k="people">💬 Entourage</button>
       </div>
     </div>
@@ -854,6 +885,25 @@ body.retro ::-webkit-scrollbar-track{background:var(--paper)}
     <div class="actions">
       <button type="button" class="btn" id="catCancel">Annuler</button>
       <button type="submit" class="btn on">Enregistrer</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="dlgNouvCat">
+  <form method="dialog" id="ncatForm">
+    <h3>Nouvelle catégorie</h3>
+    <label for="ncatNom">Nom</label>
+    <input type="text" id="ncatNom" autocomplete="off" required maxlength="40" placeholder="Entretien, Animaux…">
+    <div class="set-hint" id="ncatTag"></div>
+    <label>Couleur</label>
+    <div class="ncat-couleurs" id="ncatCouleurs"></div>
+    <label>Icône</label>
+    <div><button type="button" class="ic-btn" id="ncatIcone" title="Changer l'icône"></button></div>
+    <label for="ncatNature">Nature (équilibre de la semaine)</label>
+    <select id="ncatNature"><option value="">Automatique, selon la couleur</option><option value="plaisir">Plaisir</option><option value="oblig">Obligation</option><option value="neutre">Neutre</option></select>
+    <div class="actions">
+      <button type="button" class="btn" id="ncatAnnuler">Annuler</button>
+      <button type="submit" class="btn on">Créer</button>
     </div>
   </form>
 </dialog>
@@ -928,7 +978,7 @@ body.retro ::-webkit-scrollbar-track{background:var(--paper)}
       <div><label for="sDailyFmt">Nom de la note du jour</label><input type="text" id="sDailyFmt" autocomplete="off" placeholder="YYYY-MM-DD"></div>
     </div>
     <div class="set-hint">Dans le nom : YYYY = année, MM = mois, DD = jour (ex. « YYYYMMDD - Inbox »).</div>
-    <label for="sProg">Note du programme (↻ Daily), unique et sans date</label>
+    <label for="sProg">Note du programme (↻ Weekly), unique et sans date</label>
     <input type="text" id="sProg" autocomplete="off" placeholder="CADENCE">
     <label for="sAmb">Thème</label>
     <select id="sAmb"></select>
@@ -1010,6 +1060,17 @@ const tagRepete = (nom) => { const d = tagDefs().find(t => t.name === nom); retu
 const doitRepeter = (t) => (t.tags || []).find(tagRepete);
 const projDefs = () => (state && state.projects) || [];
 const projNames = () => projDefs().map(p => p.name);
+// Couleurs ajoutées par l'utilisateur (state.catsPerso) : elles rejoignent CATS, avec leurs teintes calculées selon le thème
+let signCats = '[]';
+function majCats(){
+  const l = (state && state.catsPerso) || [], sg = JSON.stringify(l); if (sg === signCats) return; signCats = sg;
+  Object.keys(CATS).filter(k => k.startsWith('perso-')).forEach(k => delete CATS[k]);
+  let st = document.getElementById('stCats'); if (!st){ st = document.createElement('style'); st.id = 'stCats'; document.head.appendChild(st); }
+  st.textContent = 'body{' + l.filter(c => /^perso-[a-z0-9]+$/.test(c.id) && /^#[0-9a-f]{6}$/i.test(c.couleur)).map(c => { CATS[c.id] = c.nom;
+    return `--${c.id}-bg:color-mix(in srgb, ${c.couleur} 26%, var(--card));--${c.id}-fg:color-mix(in srgb, ${c.couleur} 58%, var(--ink));`; }).join('') + '}';
+  remplirCouleurs();
+}
+function remplirCouleurs(){ const f = $('#fCat'), v = f.value; f.innerHTML = ''; Object.entries(CATS).forEach(([k, n]) => f.add(new Option(n, k))); if (v && CATS[v]) f.value = v; }
 function tagsObj(){
   const o = {'': 'Aucune'};
   tagDefs().forEach(t => { o[t.name] = t.label || t.name; });
@@ -1032,7 +1093,7 @@ const svgIcone = (nom, taille = 13) => { const i = ICONES[nom]; return i ? `<svg
 function iconeFiltre(v){
   if (v.startsWith('p:')) return iconeProj(v.slice(2));
   if (v.startsWith('c:')) return 'map-pin';
-  return {'@trier': 'inbox', '@today': 'calendar-days'}[v] || (v ? iconeTag(v) : '');
+  return {'@trier': 'inbox', '@today': 'calendar-days', '@demain': 'sunrise', '@nouvelle': 'plus'}[v] || (v ? iconeTag(v) : '');
 }
 const texteFiltre = (v, label) => sansEmoji(label);
 /* ---------- équilibre plaisir / obligation ---------- */
@@ -1149,6 +1210,7 @@ const store = {
 };
 let state = (() => { try { const s = JSON.parse(store.get(KEY)); if (s && (Array.isArray(s.events) || Array.isArray(s.rows))) return s; } catch(e){} return clone(DEFAULT); })();
 let tasks = BUREAU ? null : (() => { try { const t = JSON.parse(store.get(TKEY)); if (t && Array.isArray(t.items)) return t; } catch(e){} return null; })();
+const selT = new Set(); let selSeule = false;   // tâches choisies (Ctrl + clic) ; selSeule : une seule, le temps du menu du clic droit
 let filter = '', dragFile = null, dragSub = null, dragNote = null;
 const HKEY = 'semaine-type-hide-v1';
 let hide = (() => { try { return Object.assign({placed:false, blocked:false, later:true, dated:false}, JSON.parse(store.get(HKEY)) || {}); } catch(e){ return {placed:false, blocked:false, later:true, dated:false}; } })();
@@ -1318,11 +1380,11 @@ function renderModeleBtn(){
   b.title = `Semaine type : « ${m.nom} »${ret ? ' · retouchée pour cette semaine ✎' : ''}\nClic : choisir, enregistrer ou gérer les semaines types`;
 }
 const ensureIds = () => { const m = migrer(); let c = false; state.events.forEach(e => { if (!e.id){ e.id = rid(); c = true; } }); const mm = migrerModeles(); return m || c || mm; };
-const save = () => { memoriserSemaine(); if (BUREAU){ persist(); majDailyAuto(); } else store.set(KEY, JSON.stringify(state)); };
+const save = () => { memoriserSemaine(); if (BUREAU) persist(); else store.set(KEY, JSON.stringify(state)); };
 
 const PKEY = 'semaine-type-plan-v1';
 let plan = (() => { try { const p = JSON.parse(store.get(PKEY)); if (p && typeof p === 'object') return p; } catch(e){} return {}; })();
-const savePlan = () => { if (BUREAU){ persist(); majDailyAuto(); } else store.set(PKEY, JSON.stringify(plan)); };
+const savePlan = () => { if (BUREAU) persist(); else store.set(PKEY, JSON.stringify(plan)); };
 const saveHide = () => { if (BUREAU) persist(); else store.set(HKEY, JSON.stringify(hide)); };
 const whereIs = (file) => Object.keys(plan).find(k => plan[k].includes(file));
 const fmtMin = (m) => `${Math.floor(m / 60)}h${String(m % 60).padStart(2, '0')}`;
@@ -1371,12 +1433,15 @@ const AIDE = [
   <p>Les blocs identiques sur des jours qui se suivent sont fusionnés visuellement. Un bloc trop petit pour son contenu s'écrit sur une ligne ; un <b>▾</b> l'indique : <b>clique dessus</b> pour voir toutes ses tâches dans la colonne de droite.</p>
   <p><b>Clique sur le nom d'un jour</b> pour voir à droite toutes les tâches de la journée (par bloc) ; la journée en cours est légèrement teintée.</p>
   <p class="aide-tip">Un bloc qui porte un <b>tag</b> ou un <b>projet</b> n'accepte que les tâches correspondantes (voir l'étape 4).</p>`},
- {t: '3. Les tâches', h: `<p>Le panneau de droite <b>Mes tâches</b> liste tes tâches ouvertes, groupées par tag. Les filtres en haut (tags, projets, lieux, Aujourd'hui, À trier) réduisent la liste.</p>
+ {t: '3. Les tâches', h: `<p>Le panneau de droite <b>Mes tâches</b> liste tes tâches ouvertes, groupées par tag. Les filtres en haut (tags, projets, lieux, Aujourd'hui, Demain, À trier) réduisent la liste.</p>
   <ol><li><b>Créer</b> : bouton <b>＋ Tâche</b>.</li>
   <li><b>Planifier</b> : glisse la tâche sur un bloc du calendrier. Elle reçoit la date et l'heure, avec un rappel 30 min avant.</li>
   <li>Pas de bloc libre ? Garde la tâche un peu plus d’une seconde au-dessus d'un espace vide : un créneau s'ouvre.</li>
   <li><b>Terminer</b> : clic sur le rond ○ (avec annulation possible).</li>
-  <li><b>Modifier</b> : double-clic sur la tâche. <b>Ouvrir dans Obsidian</b> : l'icône violette.</li>
+  <li><b>Modifier</b> : double-clic sur la tâche. <b>Lire sa note</b> : un clic sur le <b>logo violet</b> l'ouvre au milieu de l'écran, pour la lire ou l'écrire (de là, le logo en haut l'ouvre dans Obsidian). Le logo <b>brille</b> quand la note contient quelque chose ; il est éteint quand elle est vide.</li>
+  <li><b>Demain</b> : le filtre <b>Demain</b>, avec le nombre de tâches, montre par heure tout ce qui est prévu ou à échéance demain, même si les cases « Masquer » le cachent ailleurs. « Voir dans l'agenda » ouvre la bonne semaine (utile le dimanche).</li>
+  <li><b>Plusieurs tâches à la fois</b> : garde <b>Ctrl</b> enfoncé et clique sur les tâches, puis <b>clic droit</b> : catégorie, projet, lieu, priorité, date, terminer ou supprimer. Le clic droit marche aussi sur une seule tâche, dans la liste comme dans l'agenda. <b>Échap</b> désélectionne ; « Annuler » revient en arrière, sauf après une suppression (les tâches sont dans la corbeille du coffre).</li>
+  <li><b>Liste d'un bloc ou d'un jour</b> : rangée par heure, les tâches sans heure à la fin.</li>
   <li><b>Tâche liée</b> : dans la fenêtre de modification, <b>⤷ Tâche qui en dépend</b> (elle attendra celle-ci) ou <b>⤴ Tâche parente</b> (celle-ci devient sa sous-tâche). Choisis <b>＋ Nouvelle tâche</b> pour la créer, ou une tâche existante pour simplement l'<b>associer</b>.</li>
   <li>Les sous-tâches s'affichent sous leur parente, en retrait. Les mentions <b>⤴ sous-tâche de</b>, <b>☰ sous-tâches</b>, <b>⛔ attend</b> et <b>⤷ en attente d'elle</b> sont cliquables : la liste défile jusqu'aux tâches concernées, qui clignotent.</li>
   <li>Un clic sur une tâche fait clignoter son bloc dans l'agenda (ou le jour, ou le rendez-vous auquel elle est rattachée). Une tâche créée ou déplacée clignote aussi, pour la retrouver.</li>
@@ -1389,11 +1454,12 @@ const AIDE = [
   <ul><li><b>Tags</b> : nom (celui des tâches), libellé affiché, couleur (catégorie), nature et <b>↻ « doit se répéter »</b> (allumé d'office pour Routine ; à toi de l'allumer pour Corvées par exemple) : ses tâches doivent alors être récurrentes.</li>
   <li><b>Projets</b> : le nom de leur note Obsidian ; une pastille 📁 sur les blocs les rappelle.</li>
   <li><b>Lieux</b> : les contextes (magasins, endroits) proposés à la création d'une tâche.</li>
-  <li><b>Catégories</b> : l'icône de chaque catégorie de couleur.</li>
+  <li><b>Couleurs</b> : l'icône de chaque couleur ; <b>＋ Ajouter</b> crée la tienne.</li>
+  <li><b>Créer une catégorie</b> en une fois (nom, couleur, icône, nature) : le bouton <b>＋ Catégorie</b> parmi les filtres, ou « Nouvelle catégorie… » dans le clic droit et dans la fenêtre d'une tâche. Elle devient un tag dans Obsidian ; les espaces y sont remplacés par des tirets.</li>
   <li><b>Entourage</b> : voir l'étape 9.</li></ul>
   <p>Clique sur l'<b>icône ronde</b> d'une ligne pour en choisir une autre parmi la bibliothèque Lucide (recherche en anglais : <i>cart, hammer, book…</i>). Elle s'affiche dans les cercles en haut à droite des blocs.</p>`},
  {t: '5. Les notes', h: `<p>L'onglet <b>Notes</b> (à côté de Mes tâches) liste tes notes du jour.</p>
-  <ol><li><b>CADENCE</b>, en tête, est ton programme du jour : seulement ce qui est prévu aujourd'hui (tâches datées du jour ou placées à la main), écrit à plat pour se lire facilement sur téléphone. Il se met à jour tout seul dès qu'un bloc, une tâche ou un placement de la journée change.</li>
+  <ol><li><b>CADENCE</b>, en tête, est ton programme des <b>7 jours glissants</b>, à partir d'aujourd'hui : un encadré par jour, avec ses blocs et leurs tâches, écrit à plat pour se lire facilement sur téléphone. Il se régénère <b>toutes les 5 minutes</b> et <b>à la fermeture de Cadence</b>, s'il a changé. <b>↻ Weekly</b> l'écrit tout de suite.</li>
   <li>Clic sur une note pour la lire ; l'éditeur permet de l'écrire, avec aperçu (Ctrl+S enregistre, l'enregistrement est aussi automatique).</li>
   <li><b>Surligne un passage</b> : la bulle <b>« En faire une tâche »</b> crée la tâche et remplace le passage par un lien.</li>
   <li><b>Glisse une note</b> sur le calendrier : elle devient une tâche planifiée à cet endroit, liée à la note.</li>
@@ -1435,7 +1501,7 @@ const AIDE = [
  {t: '10. Plusieurs ordinateurs', h: `<p><b>Chaque ordinateur a son propre fichier</b> dans le coffre (« Cadence.xxxxxx.json », à côté de Cadence.json) et n'écrit que dans celui-là ; Cadence les lit tous et garde, pour chaque bloc, chaque ami, chaque réglage, la version la plus récente. Comme un fichier n'a jamais deux auteurs, la synchronisation ne peut plus créer de versions en conflit de ta semaine. Ne supprime pas ces fichiers : ensemble, ils forment ta semaine.</p>
   <p><b>Ce que Cadence garde</b> : tes blocs et semaines types, ton entourage et les dates de contact, tes réglages (listes, couleurs, météo), tes liens entre tâches et rendez-vous, tes XP. Les tâches, notes et rendez-vous sont toujours relus dans le coffre et les agendas. L'affichage (zoom, filtres, semaine affichée) et le compteur de reports restent propres à chaque ordinateur.</p>
   <p><b>Au lancement</b>, si Syncthing synchronise le coffre, Cadence ne s'ouvre qu'une fois les changements des autres appareils reçus ; une petite fenêtre montre l'étape en cours. Même chose au réveil de l'ordinateur ou quand des changements arrivent : un voile bloque tout jusqu'à la fin. Rien ne se débloque tout seul : si aucun appareil ne répond (hors de chez toi, NAS éteint), le bouton <b>Continuer sans attendre</b> apparaît après 20 secondes (1 minute si une synchro traîne).</p>
-  <p><b>Tu peux laisser Cadence ouvert sur deux ordinateurs</b> : celui que tu n'utilises pas affiche les changements de l'autre et n'écrit rien. La note du programme du jour est tenue par l'ordinateur utilisé en dernier.</p>
+  <p><b>Tu peux laisser Cadence ouvert sur deux ordinateurs</b> : celui que tu n'utilises pas affiche les changements de l'autre et n'écrit rien. La note du programme des 7 jours est tenue par l'ordinateur utilisé en dernier.</p>
   <p>Utilise la <b>même version</b> de Cadence partout : une version 1.0.65 ou plus ancienne ne voit pas les nouveaux fichiers. Si tu modifies hors ligne le même bloc sur deux ordinateurs, la dernière modification gagne.</p>`},
  {t: 'Astuces et raccourcis', h: `<ul><li><b>F1</b> : ouvrir ce guide. <b>Échap</b> : fermer une fenêtre.</li>
   <li>Déposer une tâche sur un bloc d'une autre catégorie : Cadence demande confirmation.</li>
@@ -1508,7 +1574,16 @@ function computeDated(){
     (dated[k] = dated[k] || []).push(t.file);
   });
 }
-const dayFiles = (k) => plannedFiles(k).concat(dated[k] || []);
+const dayFiles = (k) => parHeure(plannedFiles(k).concat(dated[k] || []));
+// Dans un bloc ou une journée : par heure ; les tâches sans heure à la fin
+const jourDemain = () => { const x = new Date(); x.setHours(12, 0, 0, 0); x.setDate(x.getDate() + 1); return x; };
+const heureLe = (t, iso) => { const s = [t.scheduled, t.due].find(x => x && x.slice(0, 10) === iso) || ''; return s.length > 10 ? tmin(s.slice(11)) : null; };
+function parHeure(files){
+  if (!tasks || files.length < 2) return files;
+  const h = new Map(files.map(f => { const t = tasks.items.find(x => x.file === f); return [f, t ? heureTache(t) ?? 9999 : 9999]; }));
+  return files.slice().sort((a, b) => h.get(a) - h.get(b));
+}
+const tachesDu = (iso) => (tasks ? tasks.items : []).filter(t => (t.scheduled || '').slice(0, 10) === iso || (t.due || '').slice(0, 10) === iso);
 
 function parseTask(name, text){
   const m = text.match(/^---\r?\n([\s\S]*?)\r?\n---\r?\n?([\s\S]*)$/);
@@ -1546,6 +1621,7 @@ function parseTask(name, text){
   const sch = o.scheduled || '';
   if (rm && sch.length > 10){ const base = tmin(sch.slice(11)); if (base != null){ const off = ((+rm[2] || 0) * 60 + (+rm[3] || 0)) * (rm[1] ? -1 : 1); const r = base + off; rappel = `${Math.floor(r / 60)}h${String(((r % 60) + 60) % 60).padStart(2, '0')}`; } }
   return {
+    corps: !!body.replace(/%%[\s\S]*?%%/g, '').trim(),
     subs, projects, notes, rappel, contexts, google: sansGuillemets(o.cadenceGoogle || ''), estimate: o.timeEstimate || '',
     file: name.replace(/\.md$/,''), title: o.title && o.title !== '""' ? o.title : name.replace(/\.md$/,''),
     tags: (t => t.length ? t : [A_TRIER])([...new Set(tags.map(x => x === 'Aucun' ? A_TRIER : x))]), priority: o.priority || '', status: o.status || '',
@@ -1612,7 +1688,7 @@ const ZOOMS = [0.6, 0.75, 0.9, 1, 1.15, 1.3, 1.5, 1.75, 2, 2.5];
 const dayEvents = (d) => state.events.filter(e => e.d === d).sort((a, b) => a.start - b.start);
 const chevauche = (d, start, end, ignore = []) => state.events.some(e => e.d === d && !ignore.includes(e.id) && e.start < end && start < e.end);
 
-function render(){ appliquerRetro(); renderXP(); renderCal(); renderTasks(); }
+function render(){ majCats(); appliquerRetro(); renderXP(); renderCal(); renderTasks(); }
 
 function renderCal(){
   const cal = $('#cal'); cal.innerHTML = '';
@@ -1803,7 +1879,7 @@ function evElement(grp){
         pb.title = `${pl.length} tâche(s) ${keyLabel(k)}`;
         pb.onclick = (ev) => { ev.stopPropagation(); filter = '@plan:' + k; renderTasks(); $('#tasks').scrollIntoView({behavior:'smooth', block:'nearest'}); };
         col.appendChild(pb);
-        pl.slice(0, 3).forEach(f => { const t = tasks && tasks.items.find(x => x.file === f); const li = document.createElement('div'); li.className = 'pi'; if (t && t.recurring){ li.classList.add('rec'); li.innerHTML = svgIcone('repeat', 10) + ' ' + esc(t.title); } else li.textContent = (man.has(f) ? '• ' : '📅 ') + (t ? t.title : f); li.title = t ? t.title : f; col.appendChild(li); });
+        pl.slice(0, 3).forEach(f => { const t = tasks && tasks.items.find(x => x.file === f); const li = document.createElement('div'); li.className = 'pi'; li.dataset.file = f; if (t && t.recurring){ li.classList.add('rec'); li.innerHTML = svgIcone('repeat', 10) + ' ' + esc(t.title); } else li.textContent = (man.has(f) ? '• ' : '📅 ') + (t ? t.title : f); li.title = t ? t.title : f; col.appendChild(li); });
         if (pl.length > 3){ const li = document.createElement('div'); li.className = 'pi more'; li.textContent = `+ ${pl.length - 3}`; col.appendChild(li); }
       }
       row2.appendChild(col);
@@ -2783,7 +2859,7 @@ const esc = (s) => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>
 
 /* ---------- panneau tâches ---------- */
 function renderTasks(){
-  incoh = incoherences();
+  incoh = incoherences(); setTimeout(majSelection, 0);
   const aside = $('#tasks'), layout = $('#layout');
   if (!tasks){ aside.classList.add('hidden'); layout.classList.remove('with-tasks'); return; }
   aside.classList.remove('hidden'); layout.classList.add('with-tasks');
@@ -2800,9 +2876,11 @@ function renderTasks(){
   mk('', 'Toutes');
   if (tasks.items.some(t => t.tags.includes(A_TRIER))) mk('@trier', '📥 À trier');
   mk('@today', '📅 Aujourd\'hui');
+  const nDem = tachesDu(isoOf(jourDemain())).length; mk('@demain', '🌅 Demain' + (nDem ? ` (${nDem})` : ''));
   order.filter(t => tagsPresent.includes(t)).forEach(t => mk(t, TG[t] || t));
   const taskFiles = new Set(tasks.items.map(t => t.file));
   const projPresent = [...new Set(tasks.items.flatMap(t => t.projects || []))].filter(p => !taskFiles.has(p) && !(tasks.tous && tasks.tous.has(p)));
+  if (BUREAU){ const c = document.createElement('button'); c.className = 'chip'; c.title = 'Créer une catégorie'; c.textContent = '＋ Catégorie'; c.onclick = () => nouvelleCategorie(); f.appendChild(c); }
   projNames().filter(p => projPresent.includes(p)).concat(projPresent.filter(p => !projNames().includes(p)))
     .forEach(p => mk('p:' + p, '📁 ' + p));
   [...new Set(tasks.items.flatMap(t => t.contexts || []))].sort((a, b) => a.localeCompare(b, 'fr')).forEach(c => mk('c:' + c, '📍 ' + c));
@@ -2815,6 +2893,14 @@ function renderTasks(){
     items = tachesFiltrees(items);
   }
   if (filter === '@today') items = items.filter(t => (t.scheduled||'').slice(0,10) === iso || (t.due||'').slice(0,10) === iso || ((t.due||t.scheduled||'9999').slice(0,10) < iso && !t.recurring));
+  if (filter === '@demain'){   // tout ce qui est prévu ou à échéance demain, sans tenir compte des cases « Masquer »
+    const l = tachesDu(isoOf(jourDemain()));
+    if (!l.length){ list.innerHTML = '<div class="empty-tasks">Rien de prévu demain.</div>'; return; }
+    renderGroup(filter, l, list, renderTasks);
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'btn mini versagenda'; b.textContent = 'Voir dans l\'agenda →';
+    b.onclick = () => montrerJour(jourDemain()); list.querySelector('.group h3').appendChild(b);
+    majSelection(); return;
+  }
   if (filter.startsWith('@ev:')){
     const k = filter.slice(4), l = liensRdv(k), x = extEv.find(y => y.cle === k) || rdvChoisi || {titre: l.titre || 'Rendez-vous'};
     const tete = document.createElement('div'); tete.className = 'group'; tete.style.setProperty('--fg', 'var(--routine-fg)');
@@ -2880,6 +2966,14 @@ function renderTasks(){
   const shown = groups.reduce((n, g) => n + (renderGroup(g, items, list, renderTasks) || 0), 0);
   if (!shown) list.innerHTML = '<div class="empty-tasks">Aucune tâche ici pour l\'instant.</div>';
 }
+// Amène l'agenda sur la semaine d'une date et fait clignoter son jour
+function montrerJour(date){
+  const ecart = Math.round((new Date(lundiIso(date) + 'T12:00:00') - new Date(lundiIso(new Date()) + 'T12:00:00')) / 6048e5), d = (date.getDay() + 6) % 7;
+  if (d > 4 && state.sansWE){ state.sansWE = false; save(); }
+  if (weekOffset !== ecart){ weekOffset = ecart; chargerAgendas(); }
+  render();
+  const h = document.querySelectorAll('#cal .dayhead')[d]; if (h){ h.scrollIntoView({behavior: 'smooth', block: 'center'}); h.classList.remove('flash'); void h.offsetWidth; h.classList.add('flash'); }
+}
 function prioN(p){
   p = sansGuillemets(p);
   const m = p.match(/^0?(\d)\b/); if (m) return Math.min(4, +m[1]) || 0;              // valeurs numérotées (01., 02.…)
@@ -2888,17 +2982,18 @@ function prioN(p){
 }
 const prioColor = (p) => { const x = TN && (TN.priorites || []).find(q => q.valeur === sansGuillemets(p)); return x && x.couleur; };
 function renderGroup(g, items, container, rerender){
-    const isP = g.startsWith('p:'), isC = g.startsWith('c:'), isPlan = g.startsWith('@plan:'), pk = isPlan ? g.slice(6) : '', isEv = g.startsWith('@ev:'), isQ = g.startsWith('@q:'), isF = g.startsWith('@f:');
+    const isP = g.startsWith('p:'), isC = g.startsWith('c:'), isPlan = g.startsWith('@plan:'), pk = isPlan ? g.slice(6) : '', isEv = g.startsWith('@ev:'), isQ = g.startsWith('@q:'), isF = g.startsWith('@f:'), isD = g === '@demain', isoD = isD ? isoOf(jourDemain()) : '';
+    const heureG = (t) => (isD ? heureLe(t, isoD) : heureTache(t)) ?? 9999;
     const mq = isQ ? motsRecherche(g.slice(3)) : null;
-    const gi = items.filter(t => isF ? t.file === g.slice(3) : isQ ? correspond(mq, [t.title, ...(t.tags || []), ...(t.projects || []), ...(t.contexts || [])]) : isEv ? liensRdv(g.slice(4)).taches.includes(t.file) : isPlan ? dayFiles(pk).includes(t.file) : isC ? (t.contexts||[]).includes(g.slice(2)) : isP ? (t.projects||[]).includes(g.slice(2)) : t.tags.includes(g)).sort((a,b) => (a.blocked-b.blocked) || ((prioN(a.priority)||9)-(prioN(b.priority)||9)) || a.title.localeCompare(b.title,'fr'));
+    const gi = items.filter(t => isD ? true : isF ? t.file === g.slice(3) : isQ ? correspond(mq, [t.title, ...(t.tags || []), ...(t.projects || []), ...(t.contexts || [])]) : isEv ? liensRdv(g.slice(4)).taches.includes(t.file) : isPlan ? dayFiles(pk).includes(t.file) : isC ? (t.contexts||[]).includes(g.slice(2)) : isP ? (t.projects||[]).includes(g.slice(2)) : t.tags.includes(g)).sort((a,b) => (isPlan || isD ? heureG(a) - heureG(b) : 0) || (a.blocked-b.blocked) || ((prioN(a.priority)||9)-(prioN(b.priority)||9)) || a.title.localeCompare(b.title,'fr'));
     if (!gi.length) return 0;
-    const cat = isF || isPlan || isEv || isQ || g === A_TRIER ? 'routine' : isC ? 'courses' : (catOf(g) || 'routine');
+    const cat = isD || isF || isPlan || isEv || isQ || g === A_TRIER ? 'routine' : isC ? 'courses' : (catOf(g) || 'routine');
     const box = document.createElement('div'); box.className = 'group';
     box.style.setProperty('--fg', `var(--${cat}-fg)`); box.style.setProperty('--bg', `var(--${cat}-bg)`);
-    const icG = isF || isEv || isPlan || isQ ? '' : g === A_TRIER ? 'inbox' : isC ? 'map-pin' : isP ? iconeProj(g.slice(2)) : iconeTag(g);
-    box.innerHTML = `<h3><span class="gh">${icG ? svgIcone(icG, 14) : ''}${esc(isF ? '☐ Tâche' : isQ ? '☐ Tâches' : isEv ? '☐ Tâches rattachées' : g === A_TRIER ? 'À trier' : isPlan ? '📌 Prévu ' + keyLabel(pk) : isC ? g.slice(2) : isP ? g.slice(2) : sansEmoji(tagsObj()[g] || g))}</span><span>${gi.filter(t=>!t.blocked).length} prêtes</span></h3>`;
-    // sous-tâches rangées sous leur parente quand elle est dans le même groupe
-    const parentDans = (t) => (t.projects || []).find(p => p !== t.file && gi.some(x => x.file === p));
+    const icG = isD ? 'sunrise' : isF || isEv || isPlan || isQ ? '' : g === A_TRIER ? 'inbox' : isC ? 'map-pin' : isP ? iconeProj(g.slice(2)) : iconeTag(g);
+    box.innerHTML = `<h3><span class="gh">${icG ? svgIcone(icG, 14) : ''}${esc(isD ? 'Demain · ' + jourDemain().toLocaleDateString('fr-FR', {weekday: 'long', day: 'numeric', month: 'long'}) : isF ? '☐ Tâche' : isQ ? '☐ Tâches' : isEv ? '☐ Tâches rattachées' : g === A_TRIER ? 'À trier' : isPlan ? '📌 Prévu ' + keyLabel(pk) : isC ? g.slice(2) : isP ? g.slice(2) : sansEmoji(tagsObj()[g] || g))}</span><span>${gi.filter(t=>!t.blocked).length} prêtes</span></h3>`;
+    // sous-tâches rangées sous leur parente quand elle est dans le même groupe (sauf dans une liste par heure)
+    const parentDans = (t) => isPlan || isD ? null : (t.projects || []).find(p => p !== t.file && gi.some(x => x.file === p));
     const ordre = [], vusO = new Set();
     const ajouter = (t, prof) => { if (vusO.has(t.file)) return; vusO.add(t.file); ordre.push([t, prof]); gi.filter(x => parentDans(x) === t.file).forEach(x => ajouter(x, prof + 1)); };
     gi.filter(t => !parentDans(t)).forEach(t => ajouter(t, 0)); gi.forEach(t => ajouter(t, 0));
@@ -2928,9 +3023,9 @@ function renderGroup(g, items, container, rerender){
       const open = expanded.has(t.file);
       a.innerHTML = `<div class="tt">${BUREAU ? `<button class="done-btn" title="${t.recurring ? 'Faite pour cette fois : passe à la prochaine échéance' : 'Valider la tâche'}"></button>` : ''}${t.boxes ? `<span class="chev">${open ? '▾' : '▸'}</span>` : ''}<span class="prio p${prioN(t.priority)}"${prioColor(t.priority) ? ` style="background:${prioColor(t.priority)}"` : ''}></span><span class="tl">${esc(t.title)}</span>`
         + (wk ? `<button class="unplan" title="Retirer du jour prévu">✕</button>` : '')
-        + `<a class="ob" href="${url}" title="Ouvrir dans Obsidian">${OBS}</a></div>`
+        + `<a class="ob" href="${url}" title="${BUREAU ? (t.corps ? 'Lire la note de la tâche' : 'Note vide : l\'écrire') : 'Ouvrir dans Obsidian'}"><span class="ecl ${t.corps || !BUREAU ? 'plein' : 'vide'}">${OBS}<i></i></span></a></div>`
         + (meta.length ? `<div class="tm">${meta.map(m => typeof m === 'string' ? `<span>${esc(m)}</span>` : m.html ? `<span class="${m.cls || ''}" title="Tâche récurrente : la déplacer décale toutes les prochaines échéances">${m.html}</span>` : `<span class="go${m.cls ? ' ' + m.cls : ''}" data-go="${esc((m.go || []).join('|'))}"${m.edit ? ' data-edit="1"' : ''} title="Clic : aller à la tâche">${esc(m.txt)}</span>`).join('')}</div>` : '');
-      a.dataset.file = t.file; if ((tachesClignotantes.get(t.file) || 0) > Date.now()){ a.classList.add('focus'); setTimeout(() => a.classList.remove('focus'), tachesClignotantes.get(t.file) - Date.now()); }
+      a.dataset.file = t.file; if (selT.has(t.file)) a.classList.add('choisie'); if ((tachesClignotantes.get(t.file) || 0) > Date.now()){ a.classList.add('focus'); setTimeout(() => a.classList.remove('focus'), tachesClignotantes.get(t.file) - Date.now()); }
       if (prof){ a.classList.add('enfant'); a.style.setProperty('--prof', prof); }
       if (BUREAU){ const tr = document.createElement('button'); tr.className = 'ttrash'; tr.type = 'button'; tr.textContent = '🗑'; tr.title = 'Supprimer la tâche'; const tt = a.querySelector('.tt'), ob = tt && tt.querySelector('.ob'); if (ob) tt.insertBefore(tr, ob); else a.appendChild(tr); }
       if (BUREAU && nRep >= 2){ a.classList.add('repoussee'); const cu = document.createElement('button'); cu.className = 'tcut'; cu.type = 'button'; cu.textContent = '✂ Juste démarrer'; cu.title = 'Créer une première étape de 15 minutes pour aujourd\'hui'; a.appendChild(cu); }
@@ -2951,7 +3046,8 @@ function renderGroup(g, items, container, rerender){
         a.appendChild(ul);
       }
       a.addEventListener('click', (ev) => {
-        if (ev.target.closest('a.ob') || ev.target.closest('.rename')) return;
+        if (ev.target.closest('.rename')) return;
+        if (ev.target.closest('a.ob')){ if (BUREAU){ ev.preventDefault(); ev.stopPropagation(); ouvrirNoteTache(t); } return; }
         const go = ev.target.closest('.go'); if (go){ ev.stopPropagation(); if (go.dataset.edit){ ouvrirTache(t); setTimeout(() => $('#nRep').focus(), 50); } else focusTaches(go.dataset.go.split('|')); return; }
         if (ev.target.closest('.ttrash')){ ev.stopPropagation(); supprimerTache(t); return; }
         if (ev.target.closest('.tcut')){ ev.stopPropagation(); decouper(t); return; }
@@ -2973,7 +3069,7 @@ const fmt = (s) => { const m = String(s).match(/^(\d{4})-(\d{2})-(\d{2})(?:T(\d{
 /* ---------- édition ---------- */
 let dlgCtx = null;
 const fCat = $('#fCat'), fTag = $('#fTag');
-Object.entries(CATS).forEach(([k,v]) => fCat.add(new Option(v,k)));
+remplirCouleurs();
 const hhmm = (m) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
 // nouveau : plage tracée au cliquer-glisser → le bloc prend le nom de sa catégorie ; ce qu'on tape devient une tâche dedans
 function openDlg(grp, nouveau){
@@ -3301,7 +3397,6 @@ async function chargerTaches(){
   suivreReports();
   render();
   syncGoogle();
-  majDailyAuto();
   // la liste de rattrapage déjà ouverte est refaite avec les tâches fraîches (cochées ailleurs entre-temps)
   if ($('#dlgRetard').open){ $('#dlgRetard').close(); ouvrirRattrapage(); }
   if (!rattrapageVu){ rattrapageVu = true; setTimeout(ouvrirRattrapage, 900); setTimeout(notifierIncoherences, 5000); }
@@ -3686,6 +3781,160 @@ function renommer(t, span){
   inp.addEventListener('click', (e) => e.stopPropagation());
 }
 
+/* ---------- sélection multiple (Ctrl + clic) et menu du clic droit ---------- */
+const tachesSel = () => (tasks ? tasks.items : []).filter(t => selT.has(t.file));
+const pluriel = (n, mot = 'tâche') => `${n} ${mot}${n > 1 ? 's' : ''}`;
+function majSelection(){
+  if (tasks) [...selT].forEach(f => { if (!tasks.items.some(t => t.file === f)) selT.delete(f); });
+  document.querySelectorAll('#taskList .task').forEach(a => a.classList.toggle('choisie', selT.has(a.dataset.file)));
+  document.querySelectorAll('.selbar').forEach(x => x.remove());
+  if (!selT.size || selSeule) return;
+  const b = document.createElement('div'); b.className = 'selbar';
+  b.innerHTML = `<span>${pluriel(selT.size)} choisie${selT.size > 1 ? 's' : ''}</span><button type="button" data-a="menu">Actions</button><button type="button" data-a="vider" title="Tout désélectionner (Échap)">✕</button>`;
+  b.querySelector('[data-a=menu]').onclick = (e) => { e.stopPropagation(); ouvrirMenuTaches(e.clientX, e.clientY); };
+  b.querySelector('[data-a=vider]').onclick = viderSelection;
+  $('#taskList').appendChild(b);
+}
+function viderSelection(){ selT.clear(); selSeule = false; majSelection(); }
+let fermerCtx = () => {};
+function ouvrirMenuTaches(x, y){
+  fermerCtx();
+  const menu = document.createElement('div'); menu.className = 'ctx'; menu.setAttribute('role', 'menu'); document.body.appendChild(menu);
+  const dehors = (ev) => { if (!menu.contains(ev.target)) fermerCtx(); };
+  const touche = (ev) => { if (ev.key === 'Escape'){ ev.preventDefault(); ev.stopPropagation(); fermerCtx(); } };
+  fermerCtx = () => { menu.remove(); document.removeEventListener('pointerdown', dehors, true); document.removeEventListener('keydown', touche, true); fermerCtx = () => {}; if (selSeule) viderSelection(); };
+  document.addEventListener('pointerdown', dehors, true); document.addEventListener('keydown', touche, true);
+  const l = tachesSel(), une = l.length === 1 ? l[0] : null, tous = (f) => l.every(f);
+  const page = (titre, lignes, retour) => {
+    menu.innerHTML = ''; const h = document.createElement('div'); h.className = 'ctx-t'; h.textContent = titre; menu.appendChild(h);
+    if (retour) lignes = [{g: '‹', x: 'Retour', f: retour, reste: true}, null, ...lignes];
+    lignes.forEach(q => {
+      if (!q){ menu.appendChild(document.createElement('hr')); return; }
+      if (q.el){ menu.appendChild(q.el); return; }
+      const b = document.createElement('button'); b.type = 'button'; b.setAttribute('role', 'menuitem'); if (q.danger) b.className = 'danger';
+      b.innerHTML = `<span class="g${q.cat ? ' cat' : ''}"${q.cat ? ` style="--bg:var(--${q.cat}-bg);--fg:var(--${q.cat}-fg)"` : ''}>${q.ic ? svgIcone(q.ic, 13) : esc(q.g || '')}</span><span class="x">${esc(q.x)}</span><span class="f">${q.reste && q.g !== '‹' ? '›' : q.ok ? '✓' : ''}</span>`;
+      b.title = q.x; b.onclick = () => { if (!q.reste) fermerCtx(); q.f(); }; menu.appendChild(b);
+    });
+    menu.style.left = Math.max(6, Math.min(x, innerWidth - menu.offsetWidth - 6)) + 'px'; menu.style.top = Math.max(6, Math.min(y, innerHeight - menu.offsetHeight - 6)) + 'px'; menu.scrollTop = 0;
+  };
+  const connusP = [...new Set(projNames().concat(tasks.items.map(tacheProj).filter(Boolean)))];
+  const lieux = [...new Set((state.contexts || []).concat(tasks.items.flatMap(t => t.contexts || [])))].sort((a, b) => a.localeCompare(b, 'fr'));
+  const accueil = () => page(une ? une.title : pluriel(l.length), [
+    {ic: 'tag', g: '🏷', x: 'Catégorie', reste: true, f: () => page('Catégorie', [
+      {ic: 'plus', g: '＋', x: 'Nouvelle catégorie…', f: () => nouvelleCategorie((nom, lib) => reattribuer(l, {tags: [nom]}, lib))}, null,
+      ...Object.entries(tagsObj()).filter(([k]) => k).map(([k, v]) => ({ic: iconeTag(k), cat: catOf(k) || 'routine', x: sansEmoji(v), ok: tous(t => tacheTag(t) === k), f: () => reattribuer(l, {tags: [k]}, sansEmoji(v))})), null,
+      {ic: 'inbox', x: 'Aucune (à trier)', ok: tous(t => !tacheTag(t)), f: () => reattribuer(l, {tags: [A_TRIER]}, 'À trier')}], accueil)},
+    {ic: 'folder', g: '📁', x: 'Projet', reste: true, f: () => page('Projet', [
+      ...connusP.map(p => ({ic: iconeProj(p), cat: catOf('p:' + p), x: p, ok: tous(t => tacheProj(t) === p), f: () => reattribuer(l, {projets: [p]}, p)})), null,
+      {g: '–', x: 'Aucun projet', ok: tous(t => !tacheProj(t)), f: () => reattribuer(l, {projets: []}, 'aucun projet')}], accueil)},
+    {ic: 'map-pin', g: '📍', x: 'Lieu', reste: true, f: () => page('Lieu', [
+      ...lieux.map(c => ({ic: 'map-pin', x: c, ok: tous(t => (t.contexts || [])[0] === c), f: () => reattribuer(l, {contextes: [c]}, c)})), null,
+      {g: '–', x: 'Aucun lieu', ok: tous(t => !(t.contexts || []).length), f: () => reattribuer(l, {contextes: []}, 'aucun lieu')}], accueil)},
+    ...(TN && (TN.priorites || []).length ? [{ic: 'flag', g: '⚑', x: 'Priorité', reste: true, f: () => page('Priorité', TN.priorites.map(q => ({g: '●', x: q.libelle, ok: tous(t => sansGuillemets(t.priority) === q.valeur), f: () => reattribuer(l, {priorite: q.valeur}, q.libelle)})), accueil)}] : []),
+    {ic: 'calendar-days', g: '📅', x: 'Prévoir pour', reste: true, f: () => {
+      const dans = (n) => { const d = new Date(); d.setHours(12, 0, 0, 0); d.setDate(d.getDate() + n); return d; }, lun = (8 - dans(0).getDay()) % 7 || 7;
+      const inp = document.createElement('input'); inp.type = 'date'; inp.title = 'Choisir une date, puis Entrée';
+      const choisi = () => { if (/^20\d\d-\d\d-\d\d$/.test(inp.value)){ const v = inp.value; fermerCtx(); prevoir(l, v); } };
+      inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') choisi(); });
+      const lib = (d) => d.toLocaleDateString('fr-FR', {weekday: 'short', day: 'numeric', month: 'short'});
+      page('Prévoir pour (l\'heure est gardée)', [
+        {x: `Aujourd'hui · ${lib(dans(0))}`, f: () => prevoir(l, isoOf(dans(0)))}, {x: `Demain · ${lib(dans(1))}`, f: () => prevoir(l, isoOf(dans(1)))},
+        ...(lun > 1 ? [{x: `Lundi prochain · ${lib(dans(lun))}`, f: () => prevoir(l, isoOf(dans(lun)))}] : []), null, {el: inp}, {g: '✓', x: 'Prévoir à cette date', reste: true, f: choisi}, null,
+        {g: '–', x: 'Sans date prévue', f: () => prevoir(l, null)}], accueil); }}, null,
+    ...(une ? [{ic: 'file-text', g: '📝', x: 'Ouvrir la note', f: () => ouvrirNoteTache(une)}, {ic: 'pencil', g: '✏', x: 'Modifier…', f: () => ouvrirTache(une)},
+      {ic: 'external-link', g: '↗', x: 'Ouvrir dans Obsidian', f: () => { window.location.href = `obsidian://open?vault=${encodeURIComponent(VAULT)}&file=${encodeURIComponent(TASK_DIR + une.file)}`; }}] : []),
+    {ic: 'check', g: '✓', x: une ? 'Terminer' : 'Terminer ces tâches', f: () => terminerLot(l)},
+    {ic: 'trash-2', g: '🗑', x: une ? 'Supprimer…' : 'Supprimer ces tâches…', danger: true, f: () => supprimerLot(l)},
+  ]);
+  accueil();
+}
+// Applique fn à chaque tâche, recharge une seule fois, signale les échecs ; renvoie les réussites [tâche, résultat]
+async function parLot(l, fn){
+  const faits = [], rates = [];
+  for (const t of l){ try { faits.push([t, await fn(t)]); } catch(e){ rates.push(`« ${t.title} » : ${messageErreur(e)}`); } }
+  await chargerTaches();
+  if (rates.length) alert(`${pluriel(rates.length)} non modifiée${rates.length > 1 ? 's' : ''} :\n\n${rates.join('\n')}`);
+  return faits;
+}
+const annulerLot = (faits) => parLot(faits.map(([t, r]) => ({...t, r})), (x) => cadence.restaurerTache(x.file, x.r.ancien, x.r.mtime));
+const nomLot = (l) => l.length === 1 ? `« ${l[0].title} »` : pluriel(l.length);
+async function reattribuer(l, champs, libelle){
+  const faits = await parLot(l, t => cadence.reattribuer(t.file, champs, t.mtime)); if (!faits.length) return;
+  focusTaches(faits.map(([t]) => t.file), true);
+  toast(`${nomLot(faits.map(([t]) => t))} → ${libelle}.`, 'Annuler', () => annulerLot(faits));
+}
+async function prevoir(l, iso){
+  const rec = l.filter(t => t.recurring), autres = l.filter(t => !t.recurring), places = {};
+  autres.forEach(t => { const k = whereIs(t.file); if (k){ places[t.file] = k; planTask(t.file, null); } });
+  const faits = autres.length ? await parLot(autres, t => { const h = dateDe(t).slice(10, 16); return cadence.reattribuer(t.file, {planifie: iso ? iso + h : null}, t.mtime); }) : [];
+  const suite = rec.length ? ` ${pluriel(rec.length, 'récurrente')} laissée${rec.length > 1 ? 's' : ''} en place (déplace-les dans l'agenda).` : '';
+  if (!faits.length){ if (suite) toast(suite.trim()); return; }
+  toast(`📅 ${nomLot(faits.map(([t]) => t))} : ${iso ? jjmm(iso) : 'sans date prévue'}.${suite}`, 'Annuler', async () => { await annulerLot(faits); Object.entries(places).forEach(([f, k]) => { (plan[k] = plan[k] || []).push(f); }); if (Object.keys(places).length){ savePlan(); render(); } });
+}
+async function terminerLot(l){
+  if (l.length === 1) return valider(l[0]);
+  const simples = l.filter(t => !t.recurring), jour = isoOf(new Date()); let pts = 0;
+  const faits = simples.length ? await parLot(simples, t => cadence.terminer(t.file, t.mtime)) : [];
+  faits.forEach(([t]) => { const p = 10 + ([0, 10, 6, 3, 0][prioN(t.priority)] || 0) + (nbReports(t) >= 2 ? 5 : 0); pts += p; gagnerXP(t.file + '@' + jour, p); });
+  for (const t of l.filter(x => x.recurring)){ const x = tasks.items.find(y => y.file === t.file); if (x) await validerOccurrence(x); }
+  if (faits.length) toast(`✓ ${pluriel(faits.length)} validée${faits.length > 1 ? 's' : ''} · +${pts} XP`, 'Annuler', () => { faits.forEach(([t]) => retirerXP(t.file + '@' + jour)); parLot(faits.map(([t, r]) => ({...t, r})), x => cadence.rouvrir(x.file, x.r.ancien)); });
+}
+async function supprimerLot(l){
+  if (l.length === 1) return supprimerTache(l[0]);
+  if (!confirm(`Supprimer ces ${l.length} tâches ?\n\n${l.map(t => '• ' + t.title).join('\n')}\n\nElles seront déplacées dans la corbeille du coffre (.trash), d'où tu peux les récupérer.`)) return;
+  const faits = await parLot(l, async t => { if (t.google && t.google !== 'oui' && AG.google && AG.google.connecte) await cadence.googleRetirer(null, t.google).catch(() => {}); return cadence.supprimerTache(t.file, t.mtime); });
+  if (faits.length) toast(`🗑 ${pluriel(faits.length)} dans la corbeille du coffre.`);
+}
+if (BUREAU){
+  $('#taskList').addEventListener('click', (ev) => {
+    const a = ev.target.closest('.task'); if (!a) return;
+    if (!ev.ctrlKey && !ev.metaKey){ if (selT.size) viderSelection(); return; }
+    ev.preventDefault(); ev.stopPropagation(); selSeule = false;
+    selT.has(a.dataset.file) ? selT.delete(a.dataset.file) : selT.add(a.dataset.file); majSelection();
+  }, true);
+  $('#taskList').addEventListener('dblclick', (ev) => { if (ev.ctrlKey || ev.metaKey){ ev.preventDefault(); ev.stopPropagation(); } }, true);
+  document.addEventListener('contextmenu', (ev) => {
+    const a = ev.target.closest('.task[data-file], .tachebloc[data-file], .pi[data-file]');
+    if (!a || !tasks || !tasks.items.some(t => t.file === a.dataset.file) || ev.target.closest('.rename')) return;
+    ev.preventDefault(); fermerCtx();
+    if (!selT.has(a.dataset.file)){ selT.clear(); selT.add(a.dataset.file); selSeule = true; majSelection(); }
+    ouvrirMenuTaches(ev.clientX, ev.clientY);
+  });
+  document.addEventListener('keydown', (ev) => { if (ev.key === 'Escape' && selT.size && !document.querySelector('dialog[open]')) viderSelection(); });
+}
+
+/* ---------- créer une catégorie : un tag de tâche, avec sa couleur, son icône et sa nature ---------- */
+let ncat = null;
+const tagDepuisNom = (n) => sansEmoji(String(n || '').trim()).replace(/[\s'’]+/g, '-').replace(/[^\p{L}\p{N}_\/-]/gu, '').replace(/^[-\/]+|[-\/]+$/g, '');
+function nouvelleCategorie(suite){
+  ncat = {cat: 'routine', icon: '', suite}; $('#ncatNom').value = ''; $('#ncatNature').value = ''; $('#ncatTag').textContent = 'Les tâches de cette catégorie porteront ce tag dans Obsidian.';
+  dessinerNouvCat(); $('#dlgNouvCat').showModal(); $('#ncatNom').focus();
+}
+function dessinerNouvCat(){
+  const z = $('#ncatCouleurs'); z.innerHTML = '';
+  Object.entries(CATS).filter(([k]) => k !== 'pause').forEach(([k, v]) => { const b = document.createElement('button'); b.type = 'button'; b.title = v; b.style.cssText = `--bg:var(--${k}-bg);--fg:var(--${k}-fg)`; b.innerHTML = svgIcone(iconeCat(k), 14);
+    b.className = !ncat.couleur && ncat.cat === k ? 'on' : ''; b.onclick = () => { ncat.cat = k; ncat.couleur = ''; dessinerNouvCat(); }; z.appendChild(b); });
+  const c = document.createElement('input'); c.type = 'color'; c.value = ncat.couleur || '#3aa6a0'; c.title = 'Une autre couleur'; c.oninput = () => { ncat.couleur = c.value; z.querySelectorAll('button').forEach(b => b.classList.remove('on')); peindre(); };
+  z.appendChild(c);
+  const peindre = () => { const i = $('#ncatIcone'); i.innerHTML = svgIcone(ncat.icon || (ncat.couleur ? 'tag' : iconeCat(ncat.cat)), 15);
+    i.style.cssText = ncat.couleur ? `--bg:color-mix(in srgb, ${ncat.couleur} 26%, var(--card));--fg:color-mix(in srgb, ${ncat.couleur} 58%, var(--ink))` : `--bg:var(--${ncat.cat}-bg);--fg:var(--${ncat.cat}-fg)`; };
+  peindre();
+}
+$('#ncatNom').oninput = () => { const t = tagDepuisNom($('#ncatNom').value); $('#ncatTag').textContent = t ? `Tag écrit dans les tâches : ${t}` : 'Les tâches de cette catégorie porteront ce tag dans Obsidian.'; };
+$('#ncatIcone').onclick = () => choisirIcone(ncat.icon, (v) => { ncat.icon = v; dessinerNouvCat(); });
+$('#ncatAnnuler').onclick = () => $('#dlgNouvCat').close();
+$('#ncatForm').onsubmit = (e) => {
+  e.preventDefault();
+  const label = sansEmoji($('#ncatNom').value.trim()), name = tagDepuisNom(label);
+  if (!name || /^\d+$/.test(name)){ alert('Il faut un nom avec au moins une lettre.'); return; }
+  if (name === A_TRIER || name === tagDepuisNom(A_TRIER) || Object.entries(tagsObj()).some(([k, v]) => k && (sansAccent(k) === sansAccent(name) || sansAccent(sansEmoji(v)) === sansAccent(label)))){ alert(`La catégorie « ${label} » existe déjà.`); return; }
+  let cat = ncat.cat;
+  if (ncat.couleur){ cat = 'perso-' + rid(); state.catsPerso = (state.catsPerso || []).concat({id: cat, nom: label, couleur: ncat.couleur}); majCats(); }
+  state.tags = tagDefs().concat({name, label, cat, icon: ncat.icon || (ncat.couleur ? 'tag' : ''), nature: $('#ncatNature').value});
+  const suite = ncat.suite; save(); $('#dlgNouvCat').close(); render();
+  if (suite) suite(name, label); else toast(`🏷 Catégorie « ${label} » créée.`);
+};
+
 /* ---------- gestionnaire : tags, projets, lieux ---------- */
 let catTab = 'tags', catEdit = null;
 const compte = (k, n) => tasks ? tasks.items.filter(t => k === 'tags' ? t.tags.includes(n) : k === 'projects' ? (t.projects || []).includes(n) : (t.contexts || []).includes(n)).length : 0;
@@ -3700,7 +3949,7 @@ function ouvrirCategories(){
     tags: tagDefs().map(t => ({...t})).concat(vus.tags.filter(n => !tagDefs().some(t => t.name === n)).map(n => ({name: n, label: n, cat: 'routine', neuf: true}))),
     projects: projDefs().map(p => ({...p})).concat(vus.projects.filter(n => !projDefs().some(p => p.name === n)).map(n => ({name: n, cat: 'routine', neuf: true}))),
     contexts: (state.contexts || []).map(n => ({name: n})).concat(vus.contexts.filter(n => !(state.contexts || []).includes(n)).map(n => ({name: n, neuf: true}))),
-    cats: Object.keys(CATS).map(c => ({name: c, cat: c, icon: ((state.catIcons || {})[c]) || ''})),
+    cats: Object.keys(CATS).map(c => ({name: CATS[c], cat: c, icon: ((state.catIcons || {})[c]) || '', ...(c.startsWith('perso-') ? {couleur: ((state.catsPerso || []).find(x => x.id === c) || {}).couleur} : {})})),
     people: (state.entourage || []).map(p => ({name: p.nom, dernier: p.dernier || '', messages: p.messages || []})),
   };
   catTab = 'tags'; dessinerCategories();
@@ -3714,9 +3963,8 @@ function dessinerCategories(){
     projects: 'Le nom du projet est le nom de sa note (lien [[…]] dans les tâches). La couleur sert aux blocs et aux pastilles 📁.',
     contexts: 'Les lieux proposés à la création d\'une tâche (contexte TaskNotes, ex. Würth, Carrefour).',
     people: 'Les personnes à qui donner des nouvelles. Cadence propose chaque jour celle à qui tu n\'as pas écrit depuis le plus longtemps, et signale au-delà de 3 semaines.',
-    cats: 'L\'icône de chaque catégorie : elle sert aux cases sans tag ni projet, et aux tags sans icône. Clique sur une icône pour la changer.',
+    cats: 'Les couleurs et icônes proposées pour tes tags, projets et blocs. « ＋ Ajouter » crée la tienne ; clique sur une icône pour la changer.',
   }[k];
-  $('#catAdd').classList.toggle('hidden', k === 'cats');
   $('#dlgCat h3').textContent = k === 'people' ? 'Entourage' : 'Tags, projets et lieux';
   const cls = k === 'tags' ? '' : k === 'projects' ? ' p' : k === 'cats' ? ' k' : k === 'people' ? ' e' : ' c';
   const h = document.createElement('div'); h.className = 'cat-row hdr' + cls;
@@ -3735,12 +3983,21 @@ function dessinerCategories(){
       rows.appendChild(r); return;
     }
     if (k === 'cats'){
-      r.innerHTML = `<button type="button" class="ic-btn" style="--bg:var(--${cat}-bg);--fg:var(--${cat}-fg)" title="Changer l'icône">${svgIcone(it.icon || CAT_ICONES[cat], 15)}</button><span>${esc(CATS[cat])}</span>`;
-      r.querySelector('.ic-btn').onclick = () => choisirIcone(it.icon || CAT_ICONES[cat], (v) => { it.icon = v; dessinerCategories(); });
+      r.innerHTML = `<button type="button" class="ic-btn" style="--bg:var(--${cat}-bg);--fg:var(--${cat}-fg)" title="Changer l'icône">${svgIcone(it.icon || CAT_ICONES[cat] || 'circle', 15)}</button>`
+        + (it.couleur ? `<input data-f="name" value="${esc(it.name)}" placeholder="nom"><input type="color" data-f="couleur" value="${esc(it.couleur)}" title="Couleur"><span></span><button type="button" title="Supprimer cette couleur">🗑</button>` : `<span>${esc(CATS[cat])}</span>`);
+      if (it.couleur){
+        const teinte = () => { r.querySelector('.ic-btn').style.cssText = `--bg:color-mix(in srgb, ${it.couleur} 26%, var(--card));--fg:color-mix(in srgb, ${it.couleur} 58%, var(--ink))`; }; teinte();
+        r.querySelectorAll('[data-f]').forEach(inp => inp.addEventListener('input', () => { it[inp.dataset.f] = inp.value; teinte(); }));
+        r.querySelector('button[title^=Supprimer]').onclick = () => {
+          const u = catEdit.tags.concat(catEdit.projects).filter(x => x.cat === cat);
+          if (u.length && !confirm(`« ${it.name} » sert à : ${u.map(x => x.label || x.name).join(', ')}.\nCes éléments et leurs blocs reprendront la couleur Routine. Continuer ?`)) return;
+          u.forEach(x => { x.cat = 'routine'; }); catEdit.cats.splice(i, 1); dessinerCategories(); };
+      }
+      r.querySelector('.ic-btn').onclick = () => choisirIcone(it.icon || CAT_ICONES[cat] || 'circle', (v) => { it.icon = v; dessinerCategories(); });
       rows.appendChild(r); return;
     }
     const n = compte(k, it.name);
-    const sel = `<select data-f="cat">${Object.entries(CATS).filter(([c]) => c !== 'pause').map(([c, v]) => `<option value="${c}"${c === cat ? ' selected' : ''}>${v}</option>`).join('')}</select>`;
+    const sel = `<select data-f="cat">${Object.entries({...CATS, ...Object.fromEntries(catEdit.cats.filter(c => c.couleur && c.name).map(c => [c.cat, c.name]))}).filter(([c]) => c !== 'pause' && (!c.startsWith('perso-') || catEdit.cats.some(x => x.cat === c))).map(([c, v]) => `<option value="${c}"${c === cat ? ' selected' : ''}>${v}</option>`).join('')}</select>`;
     const icA = k === 'contexts' ? 'map-pin' : it.icon || (k === 'projects' ? 'folder' : emojiVersIcone(it.label) || iconeCat(cat));
     r.innerHTML = `<button type="button" class="ic-btn sw" style="--bg:var(--${cat}-bg);--fg:var(--${cat}-fg)" title="${k === 'contexts' ? '' : 'Changer l\'icône'}"${k === 'contexts' ? ' disabled' : ''}>${svgIcone(icA, 15)}</button><input data-f="name" value="${esc(it.name)}" placeholder="nom">`
       + (k === 'tags' ? `<input data-f="label" value="${esc(sansEmoji(it.label || ''))}" placeholder="Achats">` : '')
@@ -3762,11 +4019,16 @@ function dessinerCategories(){
   });
 }
 document.querySelectorAll('#dlgCat .tab').forEach(b => b.onclick = () => { catTab = b.dataset.k; dessinerCategories(); });
-$('#catAdd').onclick = () => { catEdit[catTab].push(catTab === 'people' ? {name: '', dernier: ''} : catTab === 'tags' ? {name: '', label: '', cat: 'routine'} : catTab === 'projects' ? {name: '', cat: 'routine'} : {name: ''}); dessinerCategories(); const ins = $('#catRows').querySelectorAll('input[data-f="name"]'); if (ins.length) ins[ins.length - 1].focus(); };
+$('#catAdd').onclick = () => { catEdit[catTab].push(catTab === 'cats' ? {name: '', cat: 'perso-' + rid(), couleur: '#3aa6a0', icon: ''} : catTab === 'people' ? {name: '', dernier: ''} : catTab === 'tags' ? {name: '', label: '', cat: 'routine'} : catTab === 'projects' ? {name: '', cat: 'routine'} : {name: ''}); dessinerCategories(); const ins = $('#catRows').querySelectorAll('input[data-f="name"]'); if (ins.length) ins[ins.length - 1].focus(); };
 $('#catCancel').onclick = () => $('#dlgCat').close();
 $('#catForm').onsubmit = (e) => {
   e.preventDefault();
   const propre = (l) => { const vu = new Set(); return l.map(x => ({...x, name: String(x.name || '').trim()})).filter(x => x.name && !vu.has(x.name) && vu.add(x.name)); };
+  const perso = catEdit.cats.filter(c => c.couleur && String(c.name).trim()).map(c => ({id: c.cat, nom: String(c.name).trim(), couleur: c.couleur}));
+  const retirees = ((state.catsPerso || []).map(c => c.id)).filter(id => !perso.some(c => c.id === id));
+  if (perso.length || state.catsPerso) state.catsPerso = perso;
+  if (retirees.length) [state.events, ...Object.values(state.semaines || {}).map(s => s.events), ...(state.modeles || []).map(m => m.events)].forEach(l => (l || []).forEach(e => { if (retirees.includes(e.cat)) e.cat = 'routine'; }));
+  majCats();
   state.tags = propre(catEdit.tags).map(t => ({name: t.name, label: sansEmoji((t.label || '').trim()) || t.name, cat: CATS[t.cat] ? t.cat : 'routine', icon: t.icon || emojiVersIcone(t.label) || '', nature: t.nature || '', ...(t.repete != null ? {repete: !!t.repete} : {})}));
   state.projects = propre(catEdit.projects).map(p => ({name: p.name, cat: CATS[p.cat] ? p.cat : 'routine', icon: p.icon || '', nature: p.nature || ''}));
   state.entourage = propre(catEdit.people).map(p => ({nom: p.name, dernier: p.dernier || '', messages: p.messages || []}));
@@ -3829,7 +4091,7 @@ function renderNotes(){
     const pc = progCfg(), m = document.createElement('div');
     m.className = 'note gen prog' + (progNote ? '' : ' missing');
     const dm = progNote ? new Date(progNote.mtime) : null;
-    m.innerHTML = `<div class="nt"><div class="nn">${esc(pc.nom)}</div><div class="nd">${progNote ? `Programme du jour · mis à jour le ${dm.toLocaleDateString('fr-FR')} à ${dm.toLocaleTimeString('fr-FR', {hour: '2-digit', minute: '2-digit'})}` : 'Pas encore créée : ↻ Daily écrit le programme du jour'}</div></div>`
+    m.innerHTML = `<div class="nt"><div class="nn">${esc(pc.nom)}</div><div class="nd">${progNote ? `Programme des 7 jours · mis à jour le ${dm.toLocaleDateString('fr-FR')} à ${dm.toLocaleTimeString('fr-FR', {hour: '2-digit', minute: '2-digit'})}` : 'Pas encore créée : ↻ Weekly écrit le programme des 7 jours'}</div></div>`
       + `<span class="gtag">Cadence</span>` + (progNote ? `<a class="nob" href="${neUrl(pc.nom, pc.dossier)}" title="Ouvrir dans Obsidian">${OBS}</a>` : '');
     const ob = m.querySelector('.nob'); if (ob) ob.onclick = (e) => e.stopPropagation();
     m.onclick = () => progNote ? ouvrirNote(pc.nom, pc.dossier) : majDaily();
@@ -3903,12 +4165,16 @@ function neApercu(){
     window.location.href = `obsidian://open?vault=${encodeURIComponent(VAULT)}&file=${encodeURIComponent(n)}`;
   });
 }
-async function ouvrirNote(nom, dossier = dailyCfg().dossier){
+const enteteDe = (texte) => (texte.match(/^---\r?\n[\s\S]*?\r?\n---[ \t]*(\r?\n|$)/) || [''])[0];
+const ouvrirNoteTache = (t) => ouvrirNote(t.file, TASK_DIR.replace(/\/+$/, ''), true);
+async function ouvrirNote(nom, dossier = dailyCfg().dossier, tache = false){
   if (ne && ne.sale) await enregistrerNote();
   let r;
   try { r = await cadence.lireNote(dossier, nom); } catch(e){ alert(messageErreur(e)); return; }
-  ne = {nom, dossier, mtime: r.mtime, sale: false, minuteur: null};
-  $('#neTitle').value = nom; $('#neText').value = r.texte; $('#neObs').innerHTML = OBS; $('#neObs').href = neUrl(nom, dossier);
+  // note d'une tâche : ses propriétés (dates, catégorie…) sont mises de côté et réécrites telles quelles
+  const entete = tache ? enteteDe(r.texte) : '';
+  ne = {nom, dossier, mtime: r.mtime, sale: false, minuteur: null, tache, entete};
+  $('#neTitle').value = nom; $('#neText').value = r.texte.slice(entete.length); $('#neObs').innerHTML = OBS; $('#neObs').href = neUrl(nom, dossier);
   neEtat('Enregistré'); neApercu();
   if (!$('#dlgNote').open) $('#dlgNote').showModal();
   $('#neText').focus();
@@ -3916,7 +4182,7 @@ async function ouvrirNote(nom, dossier = dailyCfg().dossier){
 async function enregistrerNote(){
   if (!ne || !ne.sale) return;
   clearTimeout(ne.minuteur);
-  try { ne.mtime = await cadence.ecrireNote(ne.dossier, ne.nom, $('#neText').value, ne.mtime); ne.sale = false; neEtat('Enregistré ✓'); }
+  try { ne.mtime = await cadence.ecrireNote(ne.dossier, ne.nom, (ne.entete && !ne.entete.endsWith('\n') ? ne.entete + '\n' : ne.entete) + $('#neText').value, ne.mtime); ne.sale = false; neEtat('Enregistré ✓'); }
   catch(e){ neEtat('Non enregistré'); alert(messageErreur(e)); }
 }
 /* ---------- texte surligné dans une note → tâche ---------- */
@@ -3958,7 +4224,7 @@ async function lierSelectionNote(nom){
   ne.sale = true; neApercu(); await enregistrerNote();
 }
 $('#dlgNew').addEventListener('close', () => { setTimeout(() => { tacheDepuisNote = null; }, 0); });
-async function fermerNote(){ await enregistrerNote(); $('#dlgNote').close(); ne = null; chargerNotes(); }
+async function fermerNote(){ await enregistrerNote(); const tache = ne && ne.tache; $('#dlgNote').close(); ne = null; if (tache) await chargerTaches(); else chargerNotes(); }
 $('#neText').addEventListener('input', () => {
   if (!ne) return; ne.sale = true; neEtat('Modifications…'); neApercu();
   clearTimeout(ne.minuteur); ne.minuteur = setTimeout(enregistrerNote, 1200);
@@ -3969,7 +4235,8 @@ async function renommerNote(){
   const v = $('#neTitle').value.trim();
   if (!v || v === ne.nom){ $('#neTitle').value = ne.nom; return; }
   await enregistrerNote();
-  try { const r = await cadence.renommerNote(ne.dossier, ne.nom, v); ne.nom = r.nom; $('#neTitle').value = r.nom; $('#neObs').href = neUrl(r.nom, ne.dossier);
+  try { const r = ne.tache ? await cadence.renommerTache(ne.nom, v, ne.mtime) : await cadence.renommerNote(ne.dossier, ne.nom, v); ne.nom = r.nom || ne.nom;
+        if (ne.tache){ const x = await cadence.lireNote(ne.dossier, ne.nom); ne.mtime = x.mtime; ne.entete = enteteDe(x.texte); } $('#neTitle').value = ne.nom; $('#neObs').href = neUrl(ne.nom, ne.dossier);
         toast(`✏️ Note renommée en « ${r.nom} »${r.liens ? ` · liens mis à jour dans ${r.liens} note${r.liens > 1 ? 's' : ''}` : ''}.`); await chargerTaches(); }
   catch(e){ alert(messageErreur(e)); $('#neTitle').value = ne.nom; }
   chargerNotes();
@@ -4028,14 +4295,14 @@ $('#linkForm').onsubmit = async (e) => {
   await chargerTaches(); renderNotes();
 };
 
-/* ---------- daily : programme du jour, bloc par bloc ---------- */
+/* ---------- programme des 7 jours, bloc par bloc ---------- */
 // Blocs d'un jour donné, pris dans la bonne semaine (semaines individualisées)
 function blocsDuJour(jour){
   const d = (jour.getDay() + 6) % 7, lun = lundiIso(jour);
   const evs = state.modeles ? (lun === semaineChargee ? state.events : eventsDe(lun)) : state.events;
   return evs.filter(e => e.d === d).sort((x, y) => x.start - y.start);
 }
-// Programme du jour : seulement ce qui est prévu ce jour-là (tâches datées du jour ou placées à la main),
+// Programme d'un jour : seulement ce qui est prévu ce jour-là (tâches datées du jour ou placées à la main),
 // écrit court et à plat pour se lire sur un téléphone.
 function programmeDuJour(jour = new Date()){
   const iso = isoOf(jour);
@@ -4057,27 +4324,34 @@ function programmeDuJour(jour = new Date()){
     [...parLieu.keys()].filter(Boolean).sort((x, y) => x.localeCompare(y, 'fr')).forEach(c => { L.push(`> 📍 *${c}*`); parLieu.get(c).forEach(t => L.push(ligneTache(t, e))); });
   });
   const reste = datees.filter(t => !pris.has(t.file));
-  if (reste.length){ L.push('>', '> **Aussi aujourd\'hui**'); reste.forEach(t => L.push(ligneTache(t))); }
+  if (reste.length){ L.push('>', '> **Autres tâches**'); reste.forEach(t => L.push(ligneTache(t))); }
+  if (L.length === 1) L.push('> Rien de prévu');
   return L.join('\n');
 }
+// Programme des 7 jours glissants, à partir d'aujourd'hui : un encadré par jour. Pas de mot relatif
+// (« demain »…) : la note reste juste même si Cadence n'a pas tourné depuis.
+const programme7Jours = () => [...Array(7)].map((_, i) => { const x = new Date(); x.setHours(12, 0, 0, 0); x.setDate(x.getDate() + i); return programmeDuJour(x); }).join('\n\n');
 async function majDaily(){
   if (!BUREAU) return;
   const pc = progCfg();
   try {
-    const r = await cadence.ecrireSection(pc.dossier, pc.nom, programmeDuJour());
-    toast(r.cree ? `« ${pc.nom} » créée avec le programme du jour.` : `Programme du jour mis à jour dans « ${pc.nom} ».`);
+    const r = await cadence.ecrireSection(pc.dossier, pc.nom, programme7Jours());
+    toast(r.cree ? `« ${pc.nom} » créée avec le programme des 7 jours.` : `Programme des 7 jours mis à jour dans « ${pc.nom} ».`);
     ouvrirNote(pc.nom, pc.dossier);
   } catch(e){ alert(messageErreur(e)); }
   chargerNotes();
 }
-// Mise à jour automatique dès que la journée change (blocs, tâches, placements) : écrite seulement si le contenu a changé
-let tDailyAuto = null;
-function majDailyAuto(){
+// Mise à jour automatique toutes les 5 minutes et à la fermeture de Cadence : écrite seulement si le contenu a changé
+async function majDailyAuto(){
   if (!BUREAU || !CFG || !CFG.coffre || !tasks || !state) return;
-  clearTimeout(tDailyAuto);
-  tDailyAuto = setTimeout(async () => { const pc = progCfg(); try { await cadence.ecrireSection(pc.dossier, pc.nom, programmeDuJour(), true); } catch(e){ console.warn('programme du jour', e); } }, 2500);
+  const pc = progCfg(); try { await cadence.ecrireSection(pc.dossier, pc.nom, programme7Jours(), true); } catch(e){ console.warn('programme', e); }
 }
-setInterval(() => { if (isoOf(new Date()) !== majDailyAuto.jour){ majDailyAuto.jour = isoOf(new Date()); majDailyAuto(); } }, 60000);
+setInterval(majDailyAuto, 5 * 60000);
+if (BUREAU) cadence.surFermeture(async () => {   // rien ne se perd : note ouverte, semaine en attente, puis programme
+  try { if (ne) await enregistrerNote(); } catch(e){}
+  try { if (minuteurPersist) await enregistrer(); } catch(e){}
+  await majDailyAuto();
+});
 $('#btnDaily').onclick = majDaily;
 
 /* nouvelle tâche / modifier une tâche (même fenêtre) */
@@ -4088,7 +4362,7 @@ function ouvrirTache(te){
   $('#nLien').classList.add('hidden'); $('#nLienL').classList.add('hidden'); $('#nLien').value = ''; $('#newForm').classList.remove('associer'); $('#nTitle').required = true;
   $('#nRel').classList.add('hidden'); $('#nLiens').classList.toggle('hidden', !(te && BUREAU));
   const nTag = $('#nTag'), nProj = $('#nProj'), nPrio = $('#nPrio'), nDay = $('#nDay');
-  nTag.innerHTML = ''; Object.entries(tagsObj()).forEach(([k, v]) => nTag.add(new Option(v, k)));
+  nTag.innerHTML = ''; Object.entries(tagsObj()).forEach(([k, v]) => nTag.add(new Option(v, k))); if (BUREAU) nTag.add(new Option('＋ Nouvelle catégorie…', '@nouvelle')); tagAvant = '';
   if (filter && !filter.startsWith('@') && !filter.startsWith('p:')) nTag.value = filter;
   nProj.innerHTML = ''; nProj.add(new Option('Aucun', ''));
   const pn = new Set(projNames()); if (tasks){ const files = new Set(tasks.items.map(t => t.file)); tasks.items.forEach(t => (t.projects || []).forEach(p => { if (!files.has(p) && !(tasks.tous && tasks.tous.has(p))) pn.add(p); })); }
@@ -4120,7 +4394,11 @@ function ouvrirTache(te){
   $('#dlgNew').showModal(); $('#nTitle').focus(); if (edition) $('#nTitle').select();
 }
 $('#nCancel').onclick = () => $('#dlgNew').close();
-$('#nDay').addEventListener('change', () => remplirRepeter()); $('#nTag').addEventListener('change', () => { if (!$('#nRep').classList.contains('hidden')) remplirRepeter(); });
+$('#nDay').addEventListener('change', () => remplirRepeter()); let tagAvant = '';
+$('#nTag').addEventListener('focus', () => { if ($('#nTag').value !== '@nouvelle') tagAvant = $('#nTag').value; });
+$('#nTag').addEventListener('change', () => { const n = $('#nTag'); if (n.value !== '@nouvelle'){ tagAvant = n.value; return; }
+  n.value = tagAvant; nouvelleCategorie((nom, lib) => { n.add(new Option(lib, nom), n.options.length - 1); n.value = tagAvant = nom; }); });
+$('#nTag').addEventListener('change', () => { if (!$('#nRep').classList.contains('hidden')) remplirRepeter(); });
 $('#newForm').onsubmit = async (e) => {
   e.preventDefault();
   if (relation && $('#nLien').value){
@@ -4287,7 +4565,7 @@ async function demarrer(){
   chargerAgendas(true);
   cadence.surChangementNotes(async () => {
     if (ongletNotes) chargerNotes();
-    if (ne && !ne.sale){ try { const r = await cadence.lireNote(ne.dossier, ne.nom); if (r.mtime !== ne.mtime){ ne.mtime = r.mtime; $('#neText').value = r.texte; neApercu(); neEtat('Mise à jour depuis le coffre'); } } catch(e){} }
+    if (ne && !ne.sale){ try { const r = await cadence.lireNote(ne.dossier, ne.nom); if (r.mtime !== ne.mtime){ ne.mtime = r.mtime; ne.entete = ne.tache ? enteteDe(r.texte) : ''; $('#neText').value = r.texte.slice(ne.entete.length); neApercu(); neEtat('Mise à jour depuis le coffre'); } } catch(e){} }
   });
   cadence.surChangementTaches(chargerTaches);
   // Changements venus d'un autre ordinateur : affichés tout de suite, sauf pendant un geste ou une fenêtre ouverte (juste après)
@@ -4298,9 +4576,9 @@ async function demarrer(){
     if (souris || [...document.querySelectorAll('dialog[open]')].some(d => d.id !== 'synchroVoile')){ tRelire = setTimeout(relire, 1000); return; }
     await chargerDonnees(); render(); };
   cadence.surChangementDonnees(relire);
-  // Cet ordinateur sert : c'est lui qui tient désormais la note du programme du jour (l'autre, resté ouvert, n'y touche plus)
+  // Cet ordinateur sert : c'est lui qui tient désormais la note du programme (l'autre, resté ouvert, n'y touche plus)
   let derniereMain = 0;
-  const prendreMain = async () => { if (synchroBloque || Date.now() - derniereMain < 20000) return; derniereMain = Date.now(); try { if (await cadence.prendreMain()) majDailyAuto(); } catch(e){} };
+  const prendreMain = async () => { if (synchroBloque || Date.now() - derniereMain < 20000) return; derniereMain = Date.now(); try { await cadence.prendreMain(); } catch(e){} };
   ['pointerdown', 'keydown'].forEach(t => document.addEventListener(t, prendreMain, true));
   // Syncthing : pendant la synchro, un voile bloque toute manipulation (icône avec éclat de lumière + statut) ;
   // ensuite une petite pastille reste dans le coin avec l'état.

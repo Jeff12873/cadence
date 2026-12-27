@@ -28,6 +28,8 @@ contextBridge.exposeInMainWorld('cadence', {
   verifierMaj: () => ipcRenderer.invoke('verifier-maj'),
   copier: (texte) => ipcRenderer.invoke('copier', texte),
   modifierTache: (nom, champs, mtime) => ipcRenderer.invoke('modifier-tache', nom, champs, mtime),
+  reattribuer: (nom, champs, mtime) => ipcRenderer.invoke('reattribuer', nom, champs, mtime),
+  restaurerTache: (nom, ancien, mtime) => ipcRenderer.invoke('restaurer-tache', nom, ancien, mtime),
   terminer: (nom, mtime) => ipcRenderer.invoke('terminer', nom, mtime),
   rouvrir: (nom, ancien) => ipcRenderer.invoke('rouvrir', nom, ancien),
   reglagesDaily: () => ipcRenderer.invoke('reglages-daily'),
@@ -62,5 +64,6 @@ contextBridge.exposeInMainWorld('cadence', {
   surChangementTaches: (fn) => ipcRenderer.on('taches-changees', () => fn()),
   surChangementDonnees: (fn) => ipcRenderer.on('donnees-changees', () => fn()),
   synchroEtat: () => ipcRenderer.invoke('synchro-etat'),
+  surFermeture: (fn) => ipcRenderer.on('avant-fermeture', async () => { try { await fn(); } finally { ipcRenderer.send('pret-a-fermer'); } }),
   surSynchro: (fn) => ipcRenderer.on('synchro-etat', (e, x) => fn(x)),
 });

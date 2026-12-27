@@ -18,7 +18,7 @@ syncthing.setFetch((...a) => net.fetch(...a));
 // Toute écriture dans le coffre attend d'abord que Syncthing soit à jour (voir syncthing.js) :
 // on n'écrit jamais sur une version périmée, ce qui évite les copies « sync-conflict ».
 const ECRITURES = new Set(['regler-donnees', 'cocher', 'planifier', 'fixer-echeance', 'fixer-duree', 'planifier-recurrente',
-  'remplacer-ligne', 'modifier-tache', 'ajouter-bloquant', 'ajouter-parent', 'terminer', 'valider-occurrence', 'annuler-occurrence', 'rouvrir',
+  'remplacer-ligne', 'modifier-tache', 'reattribuer', 'restaurer-tache', 'ajouter-bloquant', 'ajouter-parent', 'terminer', 'valider-occurrence', 'annuler-occurrence', 'rouvrir',
   'creer-tache', 'ecrire-section', 'lier-note', 'ecrire-note', 'renommer-note', 'supprimer-tache', 'renommer-tache', 'google-retirer']);
 {
   const enregistrer = ipcMain.handle.bind(ipcMain);
@@ -363,20 +363,27 @@ function lireListe(texte, cle) {
   return out;
 }
 
+// Catégorie, projet, lieu, priorité : seuls les champs fournis changent
+function changerRangement(t, c, tn, dossier) {
+  if (c.tags) {   // le tag d'identification TaskNotes et « archived » sont conservés
+    const garder = lireListe(t, 'tags').filter(x => { const v = x.replace(/^["']|["']$/g, ''); return v === 'archived' || (tn.methode === 'tag' && v === tn.tag); });
+    t = changerListe(t, 'tags', [...garder, ...c.tags.filter(Boolean).map(yamlTexte)]);
+  }
+  if (c.projets) {   // les liens vers des tâches (sous-tâches) sont conservés, le projet choisi remplace les autres
+    const cleP = champ(tn, 'projects');
+    const parents = lireListe(t, cleP).filter(x => { const n = x.replace(/^["']|["']$/g, '').replace(/^\[\[|\]\]$/g, '').split('|')[0]; return fs.existsSync(path.join(dossier, n + '.md')); });
+    t = changerListe(t, cleP, [...parents, ...c.projets.filter(Boolean).map(p => `"[[${p}]]"`)]);
+  }
+  if (c.contextes) t = changerListe(t, champ(tn, 'contexts'), c.contextes.map(x => String(x).replace(/^@/, '').trim()).filter(Boolean).map(yamlTexte));
+  if (c.priorite) t = changerCle(t, champ(tn, 'priority'), yamlTexte(c.priorite));
+  return t;
+}
+
 // Modifier une tâche depuis Cadence : catégorie, projet, lieu, priorité, date prévue, puis titre (avec les liens)
 ipcMain.handle('modifier-tache', async (evenement, nom, c, mtime) => {
   const tn = reglagesTaskNotes();
   const { chemin, texte } = await lireVerifie(nom, mtime);
-  let t = texte;
-  // tags : le tag d'identification TaskNotes et « archived » sont conservés
-  const garder = lireListe(t, 'tags').filter(x => { const v = x.replace(/^["']|["']$/g, ''); return v === 'archived' || (tn.methode === 'tag' && v === tn.tag); });
-  t = changerListe(t, 'tags', [...garder, ...(c.tags || []).filter(Boolean).map(yamlTexte)]);
-  // projets : les liens vers des tâches (sous-tâches) sont conservés, le projet choisi remplace les autres
-  const cleP = champ(tn, 'projects'), dossier = path.dirname(chemin);
-  const parents = lireListe(t, cleP).filter(x => { const n = x.replace(/^["']|["']$/g, '').replace(/^\[\[|\]\]$/g, '').split('|')[0]; return fs.existsSync(path.join(dossier, n + '.md')); });
-  t = changerListe(t, cleP, [...parents, ...(c.projets || []).filter(Boolean).map(p => `"[[${p}]]"`)]);
-  t = changerListe(t, champ(tn, 'contexts'), (c.contextes || []).map(x => String(x).replace(/^@/, '').trim()).filter(Boolean).map(yamlTexte));
-  if (c.priorite) t = changerCle(t, champ(tn, 'priority'), yamlTexte(c.priorite));
+  let t = changerRangement(texte, { ...c, tags: c.tags || [], projets: c.projets || [], contextes: c.contextes || [] }, tn, path.dirname(chemin));
   if (c.google === true && !/^cadenceGoogle:/m.test((t.match(RE_FM) || ['', ''])[1])) t = changerCle(t, 'cadenceGoogle', 'oui');
   if (c.google === false) t = changerCle(t, 'cadenceGoogle', null);
   if (c.recurrence) {
@@ -407,6 +414,27 @@ ipcMain.handle('modifier-tache', async (evenement, nom, c, mtime) => {
     return { nom: titre, liens: await majLiens(ancien, titre) };
   }
   return { nom: ancien, liens: 0 };
+});
+
+// Menu du clic droit : change seulement les champs fournis (une ou plusieurs tâches) ; renvoie l'ancien contenu pour « Annuler »
+ipcMain.handle('reattribuer', async (evenement, nom, c, mtime) => {
+  const tn = reglagesTaskNotes();
+  const { chemin, texte } = await lireVerifie(nom, mtime);
+  let t = changerRangement(texte, c || {}, tn, path.dirname(chemin));
+  if (c.planifie !== undefined) {
+    if (c.planifie != null && !/^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2})?$/.test(c.planifie)) throw new Error('Date invalide.');
+    t = regleRappel(changerCle(t, champ(tn, 'scheduled'), c.planifie), tn, c.planifie);
+  }
+  t = changerCle(t, champ(tn, 'dateModified'), maintenant());
+  await ecrireAtomique(chemin, t);
+  return { ancien: texte, mtime: (await fsp.stat(chemin)).mtimeMs };
+});
+// Annuler : remet l'ancien contenu, seulement si la tâche n'a pas changé depuis
+ipcMain.handle('restaurer-tache', async (evenement, nom, ancien, mtime) => {
+  if (typeof ancien !== 'string' || !RE_FM.test(ancien) || !mtime) throw new Error('Rien à restaurer.');
+  const { chemin } = await lireVerifie(nom, mtime);
+  await ecrireAtomique(chemin, ancien);
+  return true;
 });
 
 // Faire attendre une tâche : ajoute une tâche dans son blockedBy (format TaskNotes)
@@ -1007,6 +1035,17 @@ function creerFenetre() {
   fenetre.webContents.on('will-navigate', (evenement, url) => {
     if (url.startsWith('obsidian://')) shell.openExternal(url);
     if (!url.startsWith('app://cadence/')) evenement.preventDefault();
+  });
+  // À la fermeture, l'interface écrit ce qui reste en attente et le programme des 7 jours ; la fenêtre disparaît
+  // tout de suite, et 5 secondes au plus sont laissées (synchro en cours, page bloquée…)
+  let prete = false;
+  fenetre.on('close', (e) => {
+    if (prete || fenetre.webContents.isCrashed()) return;
+    e.preventDefault(); prete = true; fenetre.hide();
+    const finir = () => { clearTimeout(limite); ipcMain.removeListener('pret-a-fermer', finir); if (!fenetre.isDestroyed()) fenetre.destroy(); };
+    const limite = setTimeout(finir, 5000);
+    ipcMain.on('pret-a-fermer', finir);
+    fenetre.webContents.send('avant-fermeture');
   });
   fenetre.loadURL('app://cadence/index.html');
   if (process.env.CADENCE_CAPTURE) capturer(fenetre, process.env.CADENCE_CAPTURE);
